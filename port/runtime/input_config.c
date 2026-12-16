@@ -1059,7 +1059,11 @@ int portInputConfigSave(const PortInputConfig *config, const char *path) {
         return 0;
     }
 #endif
-    snprintf(sConfigPath, sizeof(sConfigPath), "%s", target);
+    /* Migration and menu saves can pass the current path back to us.
+     * snprintf with overlapping input/output clears it on glibc. */
+    if (target != sConfigPath) {
+        snprintf(sConfigPath, sizeof(sConfigPath), "%s", target);
+    }
     sConfigError[0] = '\0';
     return 1;
 }

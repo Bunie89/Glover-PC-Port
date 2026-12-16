@@ -19,7 +19,8 @@
 #ifdef GLOVER_PORT
 typedef u8 *TexWord;
 #else
-typedef s32 TexWord;
+/* Keep the matching compiler's original token stream and symbol table. */
+#define TexWord s32
 #endif
 
 typedef struct Vec3f Vec3f;

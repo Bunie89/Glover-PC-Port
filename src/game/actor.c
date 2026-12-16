@@ -48,15 +48,6 @@
 #include "water.h"
 #include "wind.h"
 
-#ifdef GLOVER_PORT
-/* actorUpdate calls platCarry before its definition, originally through an
- * implicit declaration (notes/matching/actor.md).  Modern C requires the
- * declaration; spell the exact native ABI signature here rather than a
- * header so the matching tree and the call's ABI are unchanged. */
-void platCarry(Vec3f *pos, Vec3f *carryPos, Vec3f *vel, Vec3f *rot,
-               Vec3f *targetRot, Quat *orient, u8 steerY, s32 flags,
-               Plat *standOn, Plat *hangFrom);
-#endif
 
 /* The plane an actor rests against: unit normal, then the plane constant. */
 typedef struct ObjPlane {

@@ -228,6 +228,12 @@ void actorUnlink(Actor *actor);
 void velAddPush(f32 *vel, f32 *push);
 void platVelocityAt(Vec3f *out, Plat *plat, Vec3f *at, s32 store);
 void actorUpdate(Actor *actor);
+#ifdef GLOVER_PORT
+/* Modern C requires a prototype; the original implicit call is matching-sensitive. */
+void platCarry(Vec3f *pos, Vec3f *carryPos, Vec3f *vel, Vec3f *rot,
+               Vec3f *targetRot, Quat *orient, u8 steerY, s32 flags,
+               Plat *standOn, Plat *hangFrom);
+#endif
 void actorSteerAngle(Actor *actor, s32 axis);
 void actorAccelForward(Actor *actor, f32 accel, f32 maxSpeed);
 void actorAccelFacing(Actor *actor, f32 accel, f32 maxSpeed);
