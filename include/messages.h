@@ -7,6 +7,12 @@
  */
 
 #include "types.h"
+#ifdef GLOVER_PORT
+/* Modern C requires the complete TipLine element type for the extern arrays
+ * below; the matching cc1 accepts the forward declaration. worldobj.h does
+ * not include this header, so there is no cycle. */
+#include "worldobj.h"
+#endif
 
 /* The column of every message table: GameState.language. */
 enum Language {

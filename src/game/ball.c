@@ -55,22 +55,22 @@
  * by ballInit), the state, the hit marks and the ball. */
 f32 gBallHoldOffset;
 f32 gBallHoldTarget;
-s32 *gGballTexWord;
+TexWord *gGballTexWord;
 struct ActSkel *gBoulderBitModel;
 Texture *gBallTextures[BALL_KIND_COUNT];
-s32 *gCballTexWord;
+TexWord *gCballTexWord;
 struct ActSkel *gSnowBitModel;
 BallState gBallState;
 struct ActSkel *gBallSpareModel;
-s32 *gGblBtPalWord;
+TexWord *gGblBtPalWord;
 /* Four actors: 0x8029F5D8 + 4 * 0xE4 is 0x8029F968, the next variable. */
 Actor gBallHitMarks[4];
-s32 *gGblBtTexWord;
-s32 *gGballPalWord;
+TexWord *gGblBtTexWord;
+TexWord *gGballPalWord;
 struct ActSkel *gFragModel;
 /* The ball. */
 Actor gBall;
-s32 *gCballPalWord;
+TexWord *gCballPalWord;
 struct ActSkel *gBallBitModel;
 
 /* The surface an actor stands on, as src/game/input.c has it: a material
@@ -99,8 +99,14 @@ typedef struct Mode {
 /* FREE-STANDING EXCEPTION (notes/reconcile/EXCEPTIONS.md): gBallState.kind
  * as a scalar of its own, for ballSetKind, which matches only so
  * (notes/matching/ball.md); everything else reads the member. */
+#ifdef GLOVER_PORT
+/* gBallKind is BallState.kind; gActBehRadius is gActBeh + 0x48. */
+#define gBallKind gBallState.kind
+#define gActBehRadius ((Rank *)((u8 *)gActBeh + 0x48))
+#else
 extern s8 gBallKind;
 extern Rank gActBehRadius[];
+#endif
 
 /* This object's .data, defined in the ROM's order (notes/matching/ball.md).
  * The hit marks' extra scale and the value it moves a quarter of the way to
@@ -688,7 +694,11 @@ __inline void ballSetLost(s32 frames) {
     if (playerHoldsBall() == 1) {
         gPlayer.stateLock = 10;
         playerSetState(9);
+#ifdef GLOVER_PORT
+        gPlayerActor.flags = gPlayerActor.flags & ~0x40;
+#else
         D_80290300.flags = D_80290300.flags & ~0x40;
+#endif
     }
     gBall.owner = 0;
     if (gBallState.holder != 0) {
@@ -749,17 +759,35 @@ void ballRelease(s16 ownerFrames) {
 }
 
 void ballLetGo(void) {
+#ifdef GLOVER_PORT
+    gPlayerActor.shadow->alphaTo = 0xFF;
+    gPlayerActor.shadow->alphaStep = 30;
+#else
     D_80290300.unk0A4->alphaTo = 0xFF;
     D_80290300.unk0A4->alphaStep = 30;
+#endif
     gBall.shadow->alphaTo = 0xFF;
     gBall.shadow->alphaStep = 30;
+#ifdef GLOVER_PORT
+    playerScaleSize(&gPlayerActor.col->spheres[0].targetRadius, 13.0f);
+#else
     playerScaleSize(&D_80290300.unk0B0->spheres[0].targetRadius, 13.0f);
+#endif
     gPlayer.letGoFrames = 7;
     if (gCamera.follow == &gBall.pos) {
+#ifdef GLOVER_PORT
+        gCamera.follow = &gPlayerActor.pos;
+        gCamera.lead = &gPlayerActor.vel;
+#else
         gCamera.follow = &D_80290300.unk00C;
         gCamera.lead = &D_80290300.unk030;
+#endif
     }
+#ifdef GLOVER_PORT
+    gPlayerActor.damping = gPlayerDamping;
+#else
     D_80290300.unk048 = gPlayerDamping;
+#endif
     if (gBallState.unk160 > 0) {
         gBallState.unk160 = 0;
     }
@@ -879,7 +907,11 @@ void playerEaseToPushSpot(void) {
     snap = 0;
     aligned = ballPushSpot(&target, &ahead);
     gPlayerActor.vel.y = 0.0f;
+#ifdef GLOVER_PORT
+    if ((gPlayerActor.flags & 0x2000) || gPlayer.catapult != NULL) {
+#else
     if ((D_80290300.flags & 0x2000) || gPlayer.catapult != NULL) {
+#endif
         gPlayerActor.pos = target;
         return;
     }
@@ -1091,6 +1123,15 @@ void ballTurnWithPlayer(void) {
     Quat pitchAxis;
     Quat turn;
 
+#ifdef GLOVER_PORT
+    gUpAxisAngle.w = gPlayerActor.rot.y - gPlayer.unk520.y;
+    axisAngleToQuat(&turn, &gUpAxisAngle);
+    quatMul(&gBall.orient, &turn, &gBall.orient);
+    pitchAxis.xyz.z = -sinf(gPlayerActor.rot.y);
+    pitchAxis.xyz.x = cosf(gPlayerActor.rot.y);
+    pitchAxis.xyz.y = 0.0f;
+    pitchAxis.w = gPlayerActor.rot.x - gPlayer.unk520.x;
+#else
     gUpAxisAngle.w = D_80290300.unk054 - gPlayer.unk520.y;
     axisAngleToQuat(&turn, &gUpAxisAngle);
     quatMul(&gBall.orient, &turn, &gBall.orient);
@@ -1098,6 +1139,7 @@ void ballTurnWithPlayer(void) {
     pitchAxis.xyz.x = cosf(D_80290300.unk054);
     pitchAxis.xyz.y = 0.0f;
     pitchAxis.w = D_80290300.unk050 - gPlayer.unk520.x;
+#endif
     axisAngleToQuat(&turn, &pitchAxis);
     quatMul(&gBall.orient, &turn, &gBall.orient);
 }
@@ -1110,7 +1152,11 @@ s32 ballCameraWanted(void) {
 
     ret = 0;
     if (gBallInactive == 0) {
+#ifdef GLOVER_PORT
+        state = gPlayerActor.stats->state;
+#else
         state = D_80290300.unk0AC->unk04;
+#endif
         if (state == 3 || state == 5 || state == 14 || state == 15) {
             ret = 1;
         }

@@ -13,5 +13,8 @@
 s32 PCopen(char *name, s32 mode);
 s32 PCclose(s32 fd);
 s32 PCwrite(s32 fd, u8 *buf, u32 len);
+#ifdef GLOVER_PORT
+s32 PCread(s32 fd, u8 *buf, u32 len);
+#endif
 
 #endif /* LIBSN_H */

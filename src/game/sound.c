@@ -247,6 +247,7 @@ void ambSndInit(void) {
 /* The songs in the ROM, as the cart-domain addresses of their first bytes;
  * each ends where the next begins.  D_B04DA9A0..D_B04E3EE0 is the sample
  * bank, whose length is the offset of the song area in the heap. */
+#ifndef GLOVER_PORT
 extern u8 D_B06F8720[], D_B06FB420[];
 extern u8 D_B06FE820[], D_B0701460[], D_B0706220[], D_B070C5E0[];
 extern u8 D_B07126C0[], D_B07187E0[], D_B071D800[], D_B07245A0[];
@@ -263,6 +264,7 @@ extern u8 D_B076FD80[], D_B076FF00[], D_B0770200[], D_B0770540[];
 extern u8 D_B0770900[], D_B0770CA0[], D_B0771020[], D_B0771340[];
 extern u8 D_B07717E0[], D_B0771A60[], D_B0771D60[], D_B0772040[];
 extern u8 D_B0775580[], D_B0777420[];
+#endif
 
 s32  sprintf(void *buf, void *fmt, ...);
 
@@ -271,6 +273,14 @@ s32  sprintf(void *buf, void *fmt, ...);
  * song's bytes out of the ROM over the old and starts it.  The case labels
  * are in the ROM's order (notes/matching/sound.md).  Song 0x1A plays at a
  * different tempo on a PAL machine. */
+#ifdef GLOVER_PORT
+/* Host-compiled sequencer/bank bridge: native songs are loaded from the
+ * parsed ROM catalog and played through sndPlaySongBank. */
+extern void portAudioMusicPlay(u8 song);
+void musicPlay(u8 song) {
+    portAudioMusicPlay(song);
+}
+#else
 void musicPlay(u8 song) {
     u8 *start;
     u8 *end;
@@ -542,6 +552,7 @@ void musicPlay(u8 song) {
         sndSetTempo(gMusic.handle, 0x6A);
     }
 }
+#endif /* !GLOVER_PORT */
 
 
 f32  sqrtf(f32 x);

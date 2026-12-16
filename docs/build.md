@@ -3,7 +3,7 @@
 How to build the ROM from a clean checkout, which tools do what, how the
 layout is kept, and how the build proves itself. The authoritative
 instructions are the project README's "Building" and "Compiler" sections
-([`../README.md`](../README.md)). This page summarises them and explains why
+([`../DECOMPILATION.md`](../DECOMPILATION.md)). This page summarises them and explains why
 things are as they are.
 
 ## From a clean checkout
@@ -208,7 +208,7 @@ plausible spelling; none is silenced with a cast written only for that.
 
 - Whether the game's other files were built `-O2` with `inline` keywords or
   `-O3` without them is not settled. Both give the same bytes everywhere
-  except maths.c, which needs `-O3` ([`../README.md`](../README.md),
+  except maths.c, which needs `-O3` ([`../DECOMPILATION.md`](../DECOMPILATION.md),
   "Optimisation levels are per file").
 - The original names of the game's source files are unknown. The names in
   `src/game/` are the project's ([`../notes/FILES.md`](../notes/FILES.md)).

@@ -55,6 +55,7 @@ typedef struct {
 } TexRecord;
 
 extern s32 gFontTexBank[];
+#ifndef GLOVER_PORT
 extern u8 D_B00F6780[];
 extern u8 D_B0115240[];
 extern u8 D_B01266C0[];
@@ -75,10 +76,18 @@ extern u8 D_B0251FC0[];
 extern u8 D_B0253C00[];
 extern u8 D_B0255740[];
 extern u8 D_B025EFC0[];
+#endif
 
 extern u8 D_802846F8[];
 
 extern s32 sprintf(void *buf, void *fmt, ...);
+
+#ifdef GLOVER_PORT
+/* The bridge lives in port/game; texFind's old in-place records are not
+ * native LP64 records. */
+int portGameTexBankLoad(s32 bank);
+void portGameTexFind(Texture **out, s32 key, s32 verbose);
+#endif
 
 /* Empty every bank slot and the animated-palette list. Nothing calls it. */
 static void texBanksInit(void) {
@@ -94,6 +103,19 @@ static void texBanksInit(void) {
         gPalAnimTex[i] = 0;
     }
 }
+
+#ifdef GLOVER_PORT
+int portGameTexBankLoad(s32 bank);
+void portGameTexFind(Texture **out, s32 key, s32 verbose);
+
+void texBankLoad(s32 bank) {
+    (void)portGameTexBankLoad(bank);
+}
+
+void texFind(Texture **out, s32 key, s32 verbose) {
+    portGameTexFind(out, key, verbose);
+}
+#else
 
 /* DMA texture bank `bank` (TEX_BANK_*) into a free slot and fix up its
  * records' pixel and palette pointers. */
@@ -285,6 +307,8 @@ void texFind(Texture **out, s32 key, s32 verbose) {
     }
     return;
 }
+
+#endif /* !GLOVER_PORT */
 
 /* Rotate the palette range [palFirst, palLast] of every animated texture by
  * one entry per PAL_PHASE_STEP of accumulated phase, in palSpeed's direction. */

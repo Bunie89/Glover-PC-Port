@@ -52,6 +52,9 @@
 #include "texbank.h"
 #include "text.h"
 #include "water.h"
+#ifdef GLOVER_PORT
+#include "wind.h"
+#endif
 #include "worldobj.h"
 
 /* This object's .bss, in first-declaration order (the .bss rule). It
@@ -91,7 +94,14 @@ typedef struct Unk80299244 {
     /* 0x08 */ u8  pad08[8];
     /* 0x10 */ f32 sizeY;
 } Unk80299244;
+#ifdef GLOVER_PORT
+/* Splat's D_801EE8E4 is gActBeh[51].accel seen as a Vec3f. */
+#define D_801EE8E4 (*(Vec3f *)((u8 *)gActBeh + 0xFF4))
+/* Splat's D_80299244 is gWindList.sentinel.prev. */
+#define D_80299244 ((Unk80299244 *)gWindList.sentinel.prev)
+#else
 extern Unk80299244 *D_80299244;
+#endif
 
 
 /* This object's .data, in the ROM's order (the order of the definitions is
@@ -133,7 +143,12 @@ static f32 sSpacePanelRate = 7.0f;
 
 
 
+#ifdef GLOVER_PORT
+/* Splat's D_801F0320 is &gBulletSprites[10]. */
+#define D_801F0320 gBulletSprites[10]
+#else
 extern WidgetDesc D_801F0320;
+#endif
 
 
 extern Level gLevels[];

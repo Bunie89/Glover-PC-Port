@@ -192,7 +192,12 @@ int  abs(int x);
 
 static s16    sEndingTick;   /* the outro's and the cave's step counter; the summary screen's tick */
 static s16    sOutroSummaryHoldOff;
+#ifdef GLOVER_PORT
+/* Splat's D_80299960 is gNmes[0].ai.pause. */
+#define D_80299960 gNmes[0].ai.pause
+#else
 extern s16    D_80299960;
+#endif
 static u8     sGameOverHoldOff;
 
 static u8   sTitleCursor;
@@ -221,7 +226,11 @@ extern s32 sprintf(void *buf, void *fmt, ...);
 
 extern LevelBest gBestTimes[];
 
-
+#ifdef GLOVER_PORT
+/* Used by loadLevel before their definitions later in this file. */
+s32 levelIsStage(s32 level);
+s32 levelDoneAnySlot(s32 level);
+#endif
 
 /* The head of this object's .rodata run (notes/STITCH_FREE.md; no stamp in
  * front of it: notes/matching/game.md). */
@@ -346,7 +355,11 @@ static void freeScn(void) {
     textLoadFonts();
     actorFree(&gCamEye);
     actorFree(&gCamera.lookAt);
+#ifdef GLOVER_PORT
+    portHeapInit();
+#else
     jallocInit(&gHeap, 0x80400000 - (s32)&gHeap);
+#endif
     objBankLoad(OBJ_BANK_SYSTEM);
     camInit();
 }
@@ -363,7 +376,15 @@ void levelQuit(void) {
 }
 
 /* What loadLevel resets and loads. */
+#ifdef GLOVER_PORT
+/* Splat's D_801F0124 is the 31st model name (gNmeModelNames + 0x7C).  The
+ * ROM rewrites its 11th byte in RAM; the port keeps a writable copy and
+ * points the table entry at it when a level loads. */
+static char sPortNmeHubChickenName[] = "hubchicken1.ndo";
+#define D_801F0124 sPortNmeHubChickenName
+#else
 extern char  *D_801F0124;
+#endif
 static s32    sSecretBankToggle;
 extern u8     gIntroCues[];
 extern u8     gOutroCues[];
@@ -663,7 +684,11 @@ static void freeLevel2(s32 all) {
     } else {
         initLevelSystemsKeepBackdrops();
     }
+#ifdef GLOVER_PORT
+    portHeapInit();
+#else
     jallocInit(&gHeap, 0x80400000 - (s32)&gHeap);
+#endif
     objBankLoad(OBJ_BANK_SYSTEM);
     camInit();
 }
@@ -688,6 +713,9 @@ void loadLevel(s32 level) {
     gGameState[0].level = level;
     gCheatsOn &= ~(CHEAT_BIT(CHEAT_ENEMY_BALL) | CHEAT_BIT(CHEAT_LOW_GRAVITY) | CHEAT_BIT(CHEAT_BIG_BALL) |
                    CHEAT_BIT(CHEAT_FISH_EYE) | CHEAT_BIT(CHEAT_FROGGY));
+#ifdef GLOVER_PORT
+    gNmeModelNames[31] = (u8 *)D_801F0124;
+#endif
     D_801F0124[10] = nmeHubChickIndex() + '1';
     gFrameInterval = 3;
     gSfxVolumeNow = 0;
@@ -1359,7 +1387,12 @@ static f32 sExitSparkStep;
 static f32 sExitSparkAngle;
 
 /* What stNewLevel sets up. */
+#ifdef GLOVER_PORT
+/* Splat's D_801F1BE4 is &gPclTex[12]. */
+#define D_801F1BE4 ((u8 *)&gPclTex[12])
+#else
 extern u8     D_801F1BE4[];
+#endif
 static s32  bonusLevelOpen(void);
 
 /* Starts a level: the per-run flags, the subsystem init run, the level's
@@ -1571,7 +1604,12 @@ void fadeCreate(void) {
  * settling; a line carries a sprite or turns a pair of the title boxes.
  * sEolSlideX holds the six target x. */
 
+#ifdef GLOVER_PORT
+/* Splat's D_801F1CE4 is &gPclTex[28], indexed with the native PclTex stride. */
+#define D_801F1CE4(n) ((WidgetSub *)&gPclTex[28 + (n)])
+#else
 extern u8     D_801F1CE4[][0x10];
+#endif
 static s16    sEolSlideX[6];
 static u8     sEolHoldOff;
 static s32  levelEndSave(void);
@@ -1628,9 +1666,15 @@ void eolScn(void) {
         screenObjAdd(&D_801F92F8, "eolcl01.bmp", sEolSlideX[0] - 210, 0x3C, 2, 1);
         screenObjAdd(&gEolTrophySpr, "trop0001.bmp", sEolSlideX[2] + 210, 0x6E, 2, 1);
         screenObjAdd(&sEolGaribSpr, "eolgb01.bmp", sEolSlideX[4] - 210, 0xA0, 2, 1);
+#ifdef GLOVER_PORT
+        sEolGaribSpr.frames = D_801F1CE4(0);
+        D_801F92F8.frames = D_801F1CE4(1);
+        gEolTrophySpr.frames = D_801F1CE4(2);
+#else
         sEolGaribSpr.frames = D_801F1CE4[0];
         D_801F92F8.frames = D_801F1CE4[1];
         gEolTrophySpr.frames = D_801F1CE4[2];
+#endif
         for (i = 0; i < 7; i++) {
             gEolSlides[i].speed = 0.0f;
             gEolSlides[i].unk0C = 0;
@@ -2806,11 +2850,21 @@ void gameOverUpdate(void) {
  * through gCballTexWord and gCballPalWord every frame, and the ball's carry speed. */
 typedef struct Unk8029F458 {
     /* 0x00 */ u8  pad00[0x1C];
+#ifdef GLOVER_PORT
+    u8 *pixels;
+    u8 *palette;
+#else
     /* 0x1C */ s32 pixels;
     /* 0x20 */ s32 palette;
+#endif
 } Unk8029F458;
 
+#ifdef GLOVER_PORT
+/* Splat's D_8029F458 is &gBallTextures[6]. */
+#define D_8029F458 ((Unk8029F458 *)gBallTextures[6])
+#else
 extern Unk8029F458 *D_8029F458;
+#endif
 static f32     sCaveBallSpeed;
 
 /* LEVEL_CAVE's frame (levelTransition). With all seven crystals in (slot unk13 == 7)
@@ -4385,6 +4439,12 @@ void fadeSetRgb(u8 r, u8 g, u8 b) {
     u8 *p;
     s32 i;
 
+#ifdef GLOVER_PORT
+    if (gFadePlane.model == NULL || gFadePlane.model->root == NULL ||
+        gFadePlane.model->root->mesh == NULL) {
+        return;
+    }
+#endif
     p = (u8 *)gFadePlane.model->root->mesh->colours2;
     for (i = 0; i < 4; i++) {
         p[0] = r;

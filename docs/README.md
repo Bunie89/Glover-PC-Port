@@ -110,7 +110,7 @@ proves it. Details are in [build.md](build.md).
 | what is code, what is SDK, what is hand-written assembly | [`../notes/FUNCTION_REGIONS.md`](../notes/FUNCTION_REGIONS.md) |
 | bytes the original linker left between objects | [`../notes/LINKER_FILL.md`](../notes/LINKER_FILL.md) |
 | the asset formats | [`../tools/gloverassets/README.md`](../tools/gloverassets/README.md) and its module docstrings |
-| matching rules, the compiler, the workflow | [`../README.md`](../README.md), [`../HANDOFF.md`](../HANDOFF.md) |
+| matching rules, the compiler, the workflow | [`../DECOMPILATION.md`](../DECOMPILATION.md), [`../HANDOFF.md`](../HANDOFF.md) |
 
 Older notes use the old file names (`code_8016A058` and so on).
 [`../notes/FILES.md`](../notes/FILES.md) translates them. These documents use

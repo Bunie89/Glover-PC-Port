@@ -17,7 +17,7 @@ The decompilation's own map of this is
 |---|---|
 | `0x80000000`..`0x80100000` | below the game image: the OS's low memory, the two 320x240 framebuffers (`D_80092030`, `D_800B7830`; `gFramebuffers` in main.c holds their addresses) and the depth buffer |
 | `0x80100000`..`0x801F5680` | the image: crt0 ([`../src/entry.s`](../src/entry.s)), `.rodata`, `.text`, `.data` |
-| `0x801F5680`..`0x802B0D10` | `.bss`. The entry stub zeroes exactly this range ([`../README.md`](../README.md), "Layout") |
+| `0x801F5680`..`0x802B0D10` | `.bss`. The entry stub zeroes exactly this range ([`../DECOMPILATION.md`](../DECOMPILATION.md), "Layout") |
 | `0x802B0D10`..`0x80400000` | the Jalloc heap: everything above the image (`jallocInit` in `mainproc`) |
 
 The game uses only the first 4 MB. Nothing in `mainproc` looks for the

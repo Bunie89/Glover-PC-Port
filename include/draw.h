@@ -201,7 +201,13 @@ struct MdlNode {
     /* 0x24 */ MdlKey  *rot;
     /* 0x28 */ s32      nSub;
     /* 0x2C */ MdlSpr  *sub;
+#ifdef GLOVER_PORT
+    /* On the big-endian N64 the first halfword is the high half of w, so
+     * h32 is the low half. Match that view on the little-endian host. */
+    /* 0x30 */ union { u32 w; struct { u16 h32; u16 h30; } h; } flags;
+#else
     /* 0x30 */ union { u32 w; struct { u16 h30; u16 h32; } h; } flags;
+#endif
     /* 0x34 */ struct MdlNode *child;  /* first child */
     /* 0x38 */ struct MdlNode *next;  /* next sibling */
     /* 0x3C */ struct Hit *hit;      /* a point that rides the node; posPlat/rotPlat platform

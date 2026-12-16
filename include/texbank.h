@@ -41,6 +41,28 @@ enum TexBankId {
 /* A texture of a texture bank: what crcString(name) finds and texFind
  * binds; texLoad (src/game/objbank.c) loads one into TMEM. The extent is
  * the last member shown. */
+#ifdef GLOVER_PORT
+/* Native texture record: pixel and palette are real host pointers into the
+ * unpacked N64-order bank data.  The format/size values keep the G_IM_FMT_*/
+/* G_IM_SIZ_* spelling game drawing code switches on. */
+struct Texture {
+    /* 0x00 */ s32 id;          /* its key in the bank (crcString of the file name) */
+    /* 0x04 */ u8  cycleFirst;  /* first palette entry rotated by palette animation */
+    /* 0x05 */ u8  cycleLast;   /* last palette entry rotated by palette animation */
+    /* 0x06 */ u16 flags;
+    /* 0x08 */ s16 palSpeed;
+    /* 0x0A */ s16 palPhase;
+    /* 0x0C */ u16 width;
+    /* 0x0E */ u16 height;
+    /* 0x10 */ u16 masks;
+    /* 0x12 */ u16 maskt;
+    /* 0x14 */ s32 size;        /* original entry stride (diagnostics) */
+    /* 0x18 */ s16 fmt;         /* G_IM_FMT_* */
+    /* 0x1A */ s16 siz;         /* G_IM_SIZ_* */
+    /* 0x1C */ u8 *pixels;      /* native pointer */
+    /* 0x20 */ u8 *palette;     /* native pointer, NULL when not CI */
+};
+#else
 struct Texture {
     /* 0x00 */ s32 id;          /* its key in the bank (crcString of the file name) */
     /* 0x04 */ u8  pad04[8];
@@ -54,7 +76,23 @@ struct Texture {
     /* 0x1C */ s32 pixels;
     /* 0x20 */ s32 palette;
 }; /* 0x24 shown */
+#endif
 
+/* A Texture as texAnimatePalettes sees it (texbank.c, objbank.c). */
+#ifdef GLOVER_PORT
+/* Port palette-animation record: a native Texture plus the independent
+ * mutable speed/phase state nmetype.c adjusts through gPalAnimTex[]. */
+typedef struct {
+    /* 0x00 */ s32  id;
+    /* 0x04 */ u8   palFirst;
+    /* 0x05 */ u8   palLast;
+    /* 0x06 */ u8   unk6[2];
+    /* 0x08 */ s16  palSpeed;
+    /* 0x0A */ s16  palPhase;
+    /* 0x0C */ Texture *texture;  /* the native texture this animates */
+    /* 0x10 */ u16 *palette;      /* native palette pointer (N64 byte order) */
+} TexPalAnim;
+#else
 /* A Texture as texAnimatePalettes sees it (texbank.c, objbank.c). */
 typedef struct {
     /* 0x00 */ s32  id;
@@ -66,6 +104,7 @@ typedef struct {
     /* 0x0C */ u8   unkC[0x14];
     /* 0x20 */ u16 *palette;
 } TexPalAnim;
+#endif
 
 /* A bank slot: the allocation (0 = free), the record count, the first record. */
 typedef struct {

@@ -8,6 +8,19 @@
 
 #include "types.h"
 
+#ifdef GLOVER_PORT
+/* In the port every D_B0xxxxxx asset symbol is an expression over the mapped
+ * ROM image; asset_addrs.h is generated at configure time from the tracked
+ * symbol list and needs no ROM to build. */
+extern u8 *gPortRom;
+#include "asset_addrs.h"
+/* Linker aliases for the two shared audio file boundaries (notes:
+ * hardcoded_syms.txt). _B04D58A0SegmentRomEnd is the end of the first audio
+ * file at the same address D_B04DA9A0 starts; _B04E3EE0SegmentRomStart is
+ * the start of the second at D_B04E3EE0. */
+#define _B04D58A0SegmentRomEnd (gPortRom + 0x4DA9A0u)
+#define _B04E3EE0SegmentRomStart (gPortRom + 0x4E3EE0u)
+#else
 extern u8 D_B02607C0[];
 extern u8 D_B0282600[];
 extern u8 D_B0287700[];
@@ -70,5 +83,6 @@ extern u8 D_B04DA9A0[];
 extern u8 D_B04E3EE0[];
 extern u8 D_B077BBE0[];
 extern u8 D_B077DE20[];
+#endif /* GLOVER_PORT */
 
 #endif /* ASSETS_H */

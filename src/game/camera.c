@@ -92,6 +92,11 @@ u8 gCamSwingHoldRight = 0;
 f32  sqrtf(f32);
 f32  sinf(f32);
 f32  cosf(f32);
+#ifdef GLOVER_PORT
+/* Enhancements: scale for the automatic turn behind the player below
+ * (1.0 = the ROM's camera; the right-stick rig's owner setting). */
+f32 portCameraAutoTurnFactor(void);
+#endif
 /* collide.c's, spelled for this file's use (notes/matching/camera.md). */
 f32  findFloor(Vec3f *arg0, void **arg1, void **arg2, struct ActCol *arg3);
 static void camReset(void);
@@ -388,6 +393,9 @@ void camUpdate(void) {
                         if (a > 0.0f) {
                             sp20.x = sp20.y = sp20.z = 0.0f;
                             sp20.z = gCamRunTurnFactor * sqrtf(gPlayerActor.vel.x * gPlayerActor.vel.x + gPlayerActor.vel.z * gPlayerActor.vel.z) * gCamRunTurn;
+#ifdef GLOVER_PORT
+                            sp20.z *= portCameraAutoTurnFactor();
+#endif
                             vec3RotateY(&sp20, &sp20, angleWrap(gCamEye.rot.y + 1.570796327));
                             gCamEye.vel.x += sp20.x;
                             gCamEye.vel.y += sp20.y;
@@ -395,6 +403,9 @@ void camUpdate(void) {
                         } else {
                             sp20.x = sp20.y = sp20.z = 0.0f;
                             sp20.z = gCamRunTurnFactor * sqrtf(gPlayerActor.vel.x * gPlayerActor.vel.x + gPlayerActor.vel.z * gPlayerActor.vel.z) * gCamRunTurn;
+#ifdef GLOVER_PORT
+                            sp20.z *= portCameraAutoTurnFactor();
+#endif
                             vec3RotateY(&sp20, &sp20, angleWrap(gCamEye.rot.y - 1.570796327));
                             gCamEye.vel.x += sp20.x;
                             gCamEye.vel.y += sp20.y;
@@ -412,6 +423,9 @@ void camUpdate(void) {
                         } else {
                             sp20.z = a * 10.0;
                         }
+#ifdef GLOVER_PORT
+                        sp20.z *= portCameraAutoTurnFactor();
+#endif
                         vec3RotateY(&sp20, &sp20, angleWrap(gCamEye.rot.y + 1.570796327));
                         gCamEye.vel.x += sp20.x;
                         gCamEye.vel.y += sp20.y;
@@ -423,6 +437,9 @@ void camUpdate(void) {
                         } else {
                             sp20.z = -a * 10.0;
                         }
+#ifdef GLOVER_PORT
+                        sp20.z *= portCameraAutoTurnFactor();
+#endif
                         vec3RotateY(&sp20, &sp20, angleWrap(gCamEye.rot.y - 1.570796327));
                         gCamEye.vel.x += sp20.x;
                         gCamEye.vel.y += sp20.y;

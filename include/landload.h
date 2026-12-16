@@ -10,12 +10,23 @@
 #include "maths.h"
 
 /* Blur: one definition for 2 files (80182090, 80179810). The text is src/game/landload.c's. */
+#ifdef GLOVER_PORT
+#include "worldobj.h"
+/* The platform's Blur block is the native BlurTrail plus the extra f32 the
+ * ROM stores at +0x578 (past the 0x578-byte node); keep the extra field
+ * after the native node instead of clobbering its tail bytes. */
+struct Blur {
+    BlurTrail trail;
+    f32 unk578;
+};
+#else
 struct Blur {
     /* 0x000 */ u8  unk000[0x577];
     /* 0x577 */ u8  idleFrames;
     /* 0x578 */ f32 unk578;
     /* 0x57C */ u8  unk57C[4];
 };
+#endif
 
 /* "Plat_Tele" (jalloc(0x18, ..) in landLoad): a platform's warp trigger,
  * Plat.tele. An actor touching the platform arms it in its ActStats.warp

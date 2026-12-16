@@ -81,12 +81,21 @@ static u16 sp_attr = 0;           /* 0x801F46E4 */
 
 /* Append one command and step the packet pointer -- the shape every gbi macro
  * expands to. A stand-in for the macros themselves; see the file header. */
+#ifdef GLOVER_PORT
+#define SPCMD(pkt, hi, lo)         \
+{                                  \
+    Gfx *_g = (Gfx *)(pkt);        \
+    _g->w0 = (uintptr_t)(u32)(hi); \
+    _g->w1 = (uintptr_t)(lo);      \
+}
+#else
 #define SPCMD(pkt, hi, lo)         \
 {                                  \
     Gfx *_g = (Gfx *)(pkt);        \
     _g->w0 = (u32)(hi);            \
     _g->w1 = (u32)(lo);            \
 }
+#endif
 
 /* spSetAttribute / spSetZ / spMove are the accessors the library exports for
  * the three Sprite fields a caller changes most often. spSetAttribute is

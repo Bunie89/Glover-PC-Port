@@ -25,6 +25,18 @@ enum MenuScreen {
     MENU_DIFFICULTY,
     MENU_PRACTICE,
     MENU_TIMETRIAL,
+#ifdef GLOVER_PORT
+    /* Port-only Enhancements pages (Options > ENHANCEMENTS); appended so
+     * the matching build's numbering is unchanged. */
+    MENU_ENHANCEMENTS,
+    MENU_ENH_DISPLAY,
+    MENU_ENH_CAMERA,
+    MENU_ENH_SYSTEM,
+    MENU_ENH_CONTROLS,
+    MENU_ENH_KEYBOARD,
+    MENU_ENH_GAMEPAD,
+    MENU_ENH_AUDIO,
+#endif
     MENU_COUNT,
     MENU_NONE = MENU_COUNT
 };
@@ -80,10 +92,20 @@ struct Fog {
 };
 
 /* Unk801F1B24: one definition for 3 files (8010E0D0, 80117020, 8011C7F0). The text is src/game/menu.c's. */
+#ifdef GLOVER_PORT
+/* Native view of particle.c's PclTex (frames pointer widened; 0x18 stride). */
+struct Unk801F1B24 {
+    /* 0x00 */ void *frames;
+    /* 0x08 */ s16   count;
+    /* 0x0A */ s16   fixedCount;
+    /* 0x0C */ char  name[8];
+};
+#else
 struct Unk801F1B24 {
     /* 0x00 */ void *frames;
     /* 0x04 */ u8    pad04[0xC];
 }; /* 0x10 */
+#endif
 
 /* MenuItem: one definition for 6 files (8010E0D0, 80110520, 80112830, 80114740, 80117020, 80118B70). The text is src/game/title.c's. */
 struct MenuItem {

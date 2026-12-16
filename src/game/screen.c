@@ -52,6 +52,9 @@
 #include "text.h"
 #include "wind.h"
 #include "worldobj.h"
+#ifdef GLOVER_PORT
+#include "port_gfx.h"
+#endif
 #include "PR/gbi.h"
 
 typedef f32 Mtx4[4][4];
@@ -70,12 +73,27 @@ extern Gfx  *gDisplayListHead;
 extern f32 gSprFogScale;
 extern u8 *gVtxHead;
 /* The viewport: vscale x/y/z at 0x70/0x72/0x74, vtrans x/y/z at 0x78/0x7A/0x7C. */
+#ifdef GLOVER_PORT
+extern s16 gViewport[8];
+#define SCREEN_VIEWPORT_X gViewport[0]
+#else
 extern s16 gViewport;
+#define SCREEN_VIEWPORT_X gViewport
+#endif
+#ifdef GLOVER_PORT
+/* The viewport is one s16[8]; splat named four of its interior halfwords. */
+#define D_80202272 gViewport[1]
+#define D_80202274 gViewport[2]
+#define D_80202278 gViewport[4]
+#define D_8020227A gViewport[5]
+#define D_8020227C gViewport[6]
+#else
 extern s16 D_80202272;
 extern s16 D_80202274;
 extern s16 D_80202278;
 extern s16 D_8020227A;
 extern s16 D_8020227C;
+#endif
 
 extern Mtx4 gSprViewProj;
 
@@ -92,10 +110,26 @@ extern Texture *gDebrisYesPic;
 extern Texture *gDebrisNoPic;
 /* D_8028DCF8 is gDebris + 0x28; kept under its own name because that is the
  * relocation the ROM uses here. */
+#ifdef GLOVER_PORT
+#define D_8028DCF8 ((u8 *)gDebris + 0x28)
+#else
 extern u8 D_8028DCF8[];
+#endif
 
 extern s32  sprintf(void *buf, void *fmt, ...);
+#ifdef GLOVER_PORT
+extern void guSprite2DInit(void *dst, const void *pixels, const void *palette,
+                           u16 width, u16 stride, u16 height, s16 fmt, s16 siz,
+                           s32 offsetS, s32 offsetT);
+#else
 extern void guSprite2DInit(Prim *dst, s32 arg1, s32 arg2, u16 arg3, u16 arg4, u16 arg5, s16 arg6, s16 arg7, s32 arg8, s32 arg9);
+#endif
+#ifdef GLOVER_PORT
+/* Splat's D_801ED403 is gFog.enable (hardcoded_syms.txt). */
+#define D_801ED403 gFog.enable
+#else
+extern u8 D_801ED403;
+#endif
 extern void guMtxCatL(u8 *arg0, u8 *arg1, f32 *arg2);
 /* Rotates src about Y by -angle into dst; the two may be the same vector. The
  * angle is the third argument, so o32 hands it over in $a2 as a GPR. */
@@ -234,7 +268,12 @@ extern ScreenSpr  gHudTubeSprs[];
 extern ScreenSpr  gHudHealthFull;
 extern ScreenSpr  gHudHealthEmpty;
 extern ScreenSpr  gHudLivesSpr;
+#ifdef GLOVER_PORT
+/* Splat's D_802997BC[0] is gNmes[0].actor.stats seen through the HUD's Boss view. */
+#define D_802997BC ((Boss **)&gNmes[0].actor.stats)
+#else
 extern Boss *D_802997BC[];
+#endif
 /* strlen is <string.h>'s standard prototype on purpose -- the opposite of
  * text.c. This must be the compiler's BUILTIN strlen (sizetype return, const char *
  * argument, so duplicate_decls keeps DECL_BUILT_IN): preexpand_calls skips
@@ -289,7 +328,11 @@ void screenSprBuild(ScreenSpr *spr) {
     n = ceildiv(p->width, dh) * ceildiv(p->height, dw);
 
     sprintf(name, "bit-%d", sScreenSprBitCount++);
+#ifdef GLOVER_PORT
+    spr->tiles = jalloc(n * sizeof(Bitmap), 1, name);
+#else
     spr->tiles = jalloc(n << 4, 1, name);
+#endif
     spr->b = 0xFF;
     spr->g = 0xFF;
     spr->r = 0xFF;
@@ -556,7 +599,17 @@ void screenSprDrawOver(void) {
  * nothing once the cursor has passed this frame's buffer or a scale is zero;
  * otherwise it steps the frame list, then spInit, spMove/spColor/spScale,
  * a branch to spDraw's list, spFinish. Matching: notes/matching/screen.md. */
+#ifdef GLOVER_PORT
+static void screenSprDrawKeyed(ScreenSpr *obj, const void *motionKey, f32 offset);
+
 static void screenSprDraw(ScreenSpr *obj) {
+    screenSprDrawKeyed(obj, obj, 0);
+}
+
+static void screenSprDrawKeyed(ScreenSpr *obj, const void *motionKey, f32 offset) {
+#else
+static void screenSprDraw(ScreenSpr *obj) {
+#endif
     Sprite *sp = &obj->sprite;
     Gfx *gfx;
     Texture *img;
@@ -595,6 +648,35 @@ static void screenSprDraw(ScreenSpr *obj) {
         }
     }
 
+#ifdef GLOVER_PORT
+    if (portGfxReady()) {
+        Texture *img2 = obj->pic;
+        /* The frame animation above stores a new frame in obj->pic only for
+         * multi-tile sprites; single-tile sprites just repoint bitmap->buf.
+         * The drawn frame is the one selected before obj->frame advanced. */
+        if (obj->frames != NULL && obj->frames->count > 0) {
+            s32 frameIdx = obj->frame - 1;
+            if (frameIdx < 0) {
+                frameIdx = obj->frames->count - 1;
+            }
+            img2 = obj->frames->frames[frameIdx];
+        }
+        if (img2 != NULL) {
+            f32 sx = (f32)obj->scaleX / 1024.0f;
+            f32 sy = (f32)obj->scaleY / 1024.0f;
+            f32 w = (f32)img2->width * sx;
+            f32 h = (f32)img2->height * sy;
+
+            portGfxMotionKey(motionKey, NULL);
+            portGfxDrawTextureRect(img2, obj->x + offset - w * 0.5f,
+                                   obj->y - h * 0.5f, w, h,
+                                   0.0f, 0.0f, 1.0f, 1.0f,
+                                   obj->r, obj->g, obj->b, obj->a, 1);
+            portGfxMotionKey(NULL, NULL);
+        }
+        return;
+    }
+#endif
     gfx = gDisplayListHead;
     spInit(&gfx);
     sp->rsp_dl_next = gScreenSprs.dlNext;
@@ -637,6 +719,43 @@ void backdropDrawAll(void) {
  * then a second copy at +0x30 when scroll is set -- the wrapped-around half of
  * a scrolling element, kept on screen by the x sign test. */
 static void backdropDraw(Backdrop *n) {
+#ifdef GLOVER_PORT
+    if (portGfxReady()) {
+        f32 w = (f32)n->tex->width * (f32)n->scaleX / 1024.0f;
+        f32 h = (f32)n->tex->height * (f32)n->scaleY / 1024.0f;
+        f32 u0 = n->flipX != 0 ? 1.0f : 0.0f;
+        f32 u1 = n->flipX != 0 ? 0.0f : 1.0f;
+        f32 v0 = n->flipY != 0 ? 1.0f : 0.0f;
+        f32 v1 = n->flipY != 0 ? 0.0f : 1.0f;
+        f32 x = (f32)n->x / 4.0f;
+        f32 y = (f32)n->y / 4.0f;
+
+        if (gGameState[0].mode == GAME_MODE_MENU && n == gMenuBackdrop &&
+            n->tex->id == crcString("backgr.bmp")) {
+            x += portGfxEdgeOffset();
+        }
+        portGfxMotionKey(n, n->tex);
+        portGfxDrawTextureRect(n->tex, x, y, w, h, u0, v0, u1, v1,
+                               n->r, n->g, n->b, n->alpha, 1);
+        if (n->scroll != 0) {
+            if (n->x < 0) {
+                if (n->x + (n->tex->width * n->scaleX >> 8) < 0x500) {
+                    portGfxDrawTextureRect(
+                        n->tex, x + (f32)(n->tex->width * n->scaleX >> 8) / 4.0f,
+                        y, w, h, u0, v0, u1, v1,
+                        n->r, n->g, n->b, n->alpha, 1);
+                }
+            } else if (n->x > 0) {
+                portGfxDrawTextureRect(
+                    n->tex, x - (f32)(n->tex->width * n->scaleX >> 8) / 4.0f,
+                    y, w, h, u0, v0, u1, v1,
+                    n->r, n->g, n->b, n->alpha, 1);
+            }
+        }
+        portGfxMotionKey(NULL, NULL);
+        return;
+    }
+#endif
     guSprite2DInit(&n->sprite, n->tex->pixels, n->tex->palette, n->tex->width,
                   n->tex->width, n->tex->height, n->tex->fmt,
                   n->tex->siz, 0, 0);
@@ -884,7 +1003,7 @@ static void sprDraw(Spr *spr) {
         return;
     }
     sx = gSprViewProj[0][0] * spr->pos.x + gSprViewProj[1][0] * spr->pos.y + gSprViewProj[2][0] * spr->pos.z + gSprViewProj[3][0];
-    sx = sx * gViewport / pw + D_80202278;
+    sx = sx * SCREEN_VIEWPORT_X / pw + D_80202278;
     sz = (sz * D_80202274 / pw + D_8020227C) * 32.0f;
     sy = gSprViewProj[0][1] * spr->pos.x + gSprViewProj[1][1] * spr->pos.y + gSprViewProj[2][1] * spr->pos.z + gSprViewProj[3][1];
     sy = sy * D_80202272 / pw + D_8020227A;
@@ -942,6 +1061,52 @@ static void sprDraw(Spr *spr) {
  * scaleS/scaleT are the s/t steps (1 << 10 = 1:1); SPR_FLAG_FLIP_X/Y mirror
  * the rectangle. Matching: notes/matching/screen.md. */
 static void sprDrawRect(Gfx **dlp, Spr *w, f32 x, f32 y, s32 depth, s32 scaleS, s32 scaleT) {
+#ifdef GLOVER_PORT
+    if (portGfxReady()) {
+        f32 w1280, h1280;
+        f32 depthNdc;
+        f32 u0 = 0.0f, v0 = 0.0f, u1 = 1.0f, v1 = 1.0f;
+
+        if (w->pic == NULL || scaleS == 0 || scaleT == 0) {
+            return;
+        }
+        /* The RDP texture rectangle covers inclusive pixel endpoints, so the
+         * screen extent is one pixel wider/taller than the distance between
+         * its first and last pixel centres. */
+        w1280 = ((f32)w->pic->width - 1.0f) * 4096.0f / (f32)scaleS + 4.0f;
+        h1280 = ((f32)w->pic->height - 1.0f) * 4096.0f / (f32)scaleT + 4.0f;
+        if (w->flags & SPR_FLAG_FLIP_X) {
+            u0 = 1.0f;
+            u1 = 0.0f;
+        }
+        if (w->flags & SPR_FLAG_FLIP_Y) {
+            v0 = 1.0f;
+            v1 = 0.0f;
+        }
+        /* depth is (ndc * 511 + 511) * 32 from the viewport z scale/trans. */
+        depthNdc = (f32)depth / 16352.0f - 1.0f;
+        {
+            /* The per-sprite fog factor sprDraw computes from the screen
+             * depth (applied on hardware through G_RM_FOG_PRIM_A). */
+            f32 fogFactor = -1.0f;
+            if (D_801ED403 != 0 && gFog.max != gFog.min) {
+                f32 t = ((f32)depth - 16360.0f) / 16360.0f * gSprFogScale +
+                        255.0f - gSprFogScale;
+                fogFactor = t / 255.0f;
+                if (fogFactor < 0.0f) fogFactor = 0.0f;
+                if (fogFactor > 1.0f) fogFactor = 1.0f;
+            }
+            portGfxMotionKey(w, NULL);
+            portGfxDrawTextureRectDepthFog(w->pic, x / 4.0f, y / 4.0f,
+                                        w1280 / 4.0f, h1280 / 4.0f,
+                                        u0, v0, u1, v1,
+                                        w->r, w->g, w->b, w->a, depthNdc, 1,
+                                        fogFactor);
+            portGfxMotionKey(NULL, NULL);
+        }
+        return;
+    }
+#endif
     Gfx *dl = *dlp;
     s32 dtdy;
     s32 dsdx;
@@ -1192,6 +1357,9 @@ void screenFadeSet(s16 r, s16 g, s16 b, s16 fade, s16 arg4) {
  * boss levels, and the gauge the other modes draw with fill rectangles.
  * Matching: notes/matching/screen.md. */
 static void hudDrawStatus(void) {
+#ifdef GLOVER_PORT
+    const f32 edge = portGfxEdgeOffset();
+#endif
     s16 jitter[4];
     Gfx *gfx;
     ScreenSpr *o;
@@ -1310,14 +1478,25 @@ static void hudDrawStatus(void) {
         o->scaleX = o->scaleY = gHudMeters[2].value;
         o->a = gHudMeters[2].alpha;
         o->x = (f32)(i * 0x10 + 0x20);
+#ifdef GLOVER_PORT
+        /* The slot persists across health changes; the shared sprite does not
+         * identify which of the three hearts we are interpolating. */
+        static const u8 heartSlots[3] = {0};
+        screenSprDrawKeyed(o, &heartSlots[i], -edge);
+#else
         screenSprDraw(o);
+#endif
     }
 
     gHudLivesSpr.y = 210.0f;
     gHudLivesSpr.scaleX = gHudLivesSpr.scaleY = gHudMeters[3].value;
     gHudLivesSpr.a = gHudMeters[3].alpha;
     gHudLivesSpr.x = 280.0f;
+#ifdef GLOVER_PORT
+    screenSprDrawKeyed(&gHudLivesSpr, &gHudLivesSpr, edge);
+#else
     screenSprDraw(&gHudLivesSpr);
+#endif
 
     for (i = 0; i < 4; i++) {
         gHudMeters[3].text->text[i] = 0;
@@ -1362,7 +1541,11 @@ static void hudDrawStatus(void) {
          * the ROM's store order; swapping the two statements gives 1073. */
         for (i = 0; i < D_802997BC[0]->segments; i++) {
             gHudBossBars[i].x = (f32)(i * 0x20 + 0x2C);
+#ifdef GLOVER_PORT
+            screenSprDrawKeyed(&gHudBossBars[i], &gHudBossBars[i], -edge);
+#else
             screenSprDraw(&gHudBossBars[i]);
+#endif
         }
         if (D_802997BC[0]->segmentFill == 0) {
             return;
@@ -1378,7 +1561,11 @@ static void hudDrawStatus(void) {
             gHudBossBars[i].g = 0xFF;
             gHudBossBars[i].b = 0xFF;
         }
+#ifdef GLOVER_PORT
+        screenSprDrawKeyed(&gHudBossBars[i], &gHudBossBars[i], -edge);
+#else
         screenSprDraw(&gHudBossBars[i]);
+#endif
         if (D_802997BC[0]->segmentFill < 0x14) {
             return;
         }
@@ -1391,7 +1578,11 @@ static void hudDrawStatus(void) {
     if (gGaribTotal != 0) {
         gHudGaribSpr.a = gHudMeters[0].alpha;
         gHudGaribSpr.scaleX = gHudGaribSpr.scaleY = gHudMeters[0].value;
+#ifdef GLOVER_PORT
+        screenSprDrawKeyed(&gHudGaribSpr, &gHudGaribSpr, -edge);
+#else
         screenSprDraw(&gHudGaribSpr);
+#endif
         if (gPlayerStats[PSTAT_GARIBS] >= gGaribTotal && gGaribTotal > 0) {
             /* All collected: pulse the label. The 2147483648.0f in the pool is
              * gcc's float-to-unsigned bias for the u8 store, not a constant the
@@ -1428,6 +1619,16 @@ static void hudDrawStatus(void) {
                                             gBulletPalette[i + 1].b, 1) << 16) |
                             GPACK_RGBA5551(gBulletPalette[i + 1].r, gBulletPalette[i + 1].g,
                                            gBulletPalette[i + 1].b, 1));
+#ifdef GLOVER_PORT
+            /* The fill colour is packed RGBA5551 and expanded back to 8 bits
+             * by the video interface on hardware. */
+            r = gBulletPalette[i + 1].r;
+            g = gBulletPalette[i + 1].g;
+            b = gBulletPalette[i + 1].b;
+            r = (u8)((r & 0xF8) | (r >> 5));
+            g = (u8)((g & 0xF8) | (g >> 5));
+            b = (u8)((b & 0xF8) | (b >> 5));
+#endif
             if (gPlayerStats[PSTAT_POWERUP(i)] < 10) {
                 t = (gPlayerStats[PSTAT_POWERUP(i)] - 10) * 3;
                 jitter[j] = ((j & 1) != 0) ? -t : t;
@@ -1435,6 +1636,9 @@ static void hudDrawStatus(void) {
                 jitter[j] = 0;
             }
             x = (j % 2) * 260 + sHudBarLeft + jitter[j];
+#ifdef GLOVER_PORT
+            const f32 barOffset = (j & 1) ? edge : -edge;
+#endif
             y = (j / 2) * sHudBarStepY + sHudBarTop;
             /* The bar's rectangle is emitted by hand rather than through
              * gDPFillRectangle because its height depends on the clamp:
@@ -1449,6 +1653,14 @@ static void hudDrawStatus(void) {
                 h = 0x38;
             }
             gfx->w1 = xs | (((y - h) & 0x3FF) << 2);
+#ifdef GLOVER_PORT
+            if (portGfxReady()) {
+                /* RDP fill rectangles include both endpoints: x..x+8,
+                 * y-h..y. */
+                portGfxFillRect(x + barOffset, (f32)(y - h), 9.0f, (f32)(h + 1),
+                                r, g, b, 255, 0);
+            }
+#endif
             if (gPlayerStats[PSTAT_POWERUP(i)] >= 10) {
                 for (k = 0; k < sHudBarSparks; k++) {
                     if (k < sHudBarSparks / 2) {
@@ -1463,6 +1675,12 @@ static void hudDrawStatus(void) {
                          * operand gives 1059. */
                         yy = y - d;
                         gDPFillRectangle(gDisplayListHead++, xx, yy, xx + 1, yy + 1);
+#ifdef GLOVER_PORT
+                        if (portGfxReady()) {
+                            portGfxFillRect(xx + barOffset, (f32)yy, 2.0f, 2.0f,
+                                            r, g, b, 255, 0);
+                        }
+#endif
                     } else {
                         xx = x + randInt(8) + jitter[j];
                         if (randInt(2) == 1) {
@@ -1473,6 +1691,12 @@ static void hudDrawStatus(void) {
                             d = h + 3;
                             yy = y - d;
                             gDPFillRectangle(gDisplayListHead++, xx, yy, xx, yy);
+#ifdef GLOVER_PORT
+                            if (portGfxReady()) {
+                                portGfxFillRect(xx + barOffset, (f32)yy, 1.0f, 1.0f,
+                                                r, g, b, 255, 0);
+                            }
+#endif
                         } else {
                             h = gPlayerStats[PSTAT_POWERUP(i)] / 18;
                             if (h > 0x38) {
@@ -1481,6 +1705,12 @@ static void hudDrawStatus(void) {
                             d = h + 2;
                             yy = y - d;
                             gDPFillRectangle(gDisplayListHead++, xx, yy, xx + 1, yy + 1);
+#ifdef GLOVER_PORT
+                            if (portGfxReady()) {
+                                portGfxFillRect(xx + barOffset, (f32)yy, 2.0f, 2.0f,
+                                                r, g, b, 255, 0);
+                            }
+#endif
                         }
                     }
                 }
@@ -1511,7 +1741,11 @@ static void hudDrawStatus(void) {
              * onto the product (addiu on $v0, 1079), and a separate temporary
              * for jitter[j] + 0x22 perturbs allocation across the loop (1074). */
             gHudTubeSprs[j].x = (f32)((j % 2) * 260 + 0x22 + jitter[j]);
+#ifdef GLOVER_PORT
+            screenSprDrawKeyed(&gHudTubeSprs[j], &gHudTubeSprs[j], (j & 1) ? edge : -edge);
+#else
             screenSprDraw(&gHudTubeSprs[j]);
+#endif
             j++;
             if (j == 5) {
                 break;
@@ -1651,7 +1885,11 @@ ScreenDebris *debrisSpawn(s32 x, s32 y, f32 velX, f32 velY, s32 kind, s32 force)
     p->age = 0;
     p->phase = randInt(50);
     screenSprLink((ScreenSpr *)p);
+#ifdef GLOVER_PORT
+    ((ScreenSpr *)p)->belowText = 0;
+#else
     p->unk6C = 0;
+#endif
     return p;
 }
 
@@ -1778,6 +2016,15 @@ void debrisUpdate(ScreenDebris *p) {
 }
 
 void debrisFree(void) {
+#ifdef GLOVER_PORT
+    s32 i;
+
+    for (i = 0; i < 40; i++) {
+        ScreenSpr *s = (ScreenSpr *)&gDebris[i];
+        jfree(&s->sprite.bitmap);
+        jfree(&s->tiles);
+    }
+#else
     s32 i;
     u8 *base;
     u8 *p;
@@ -1794,4 +2041,5 @@ void debrisFree(void) {
         p += 0x90;
         i++;
     }
+#endif
 }

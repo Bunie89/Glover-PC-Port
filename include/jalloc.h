@@ -11,6 +11,10 @@
 
 void memZero(void *ptr, s32 n);
 void jallocInit(u8 *base, u32 size);
+#ifdef GLOVER_PORT
+/* The host heap replaces the N64 [gHeap, 0x80400000) range. */
+void portHeapInit(void);
+#endif
 void *jalloc(s32 size, s32 clear, char *name);
 void jfree(void * *p);
 void jallocDump(void);

@@ -113,8 +113,15 @@ Acmd *alFxPull(void *filter, s16 *outp, s32 outCount, s32 sampleOffset, Acmd *p)
 
     for (i = 0; i < r->section_count; i++) {
         d = &r->delay[i];
+#ifdef GLOVER_PORT
+        /* Signed pointer index: N64 wraps modulo 2^32, LP64 would add the
+         * zero-extended unsigned negative value (8 GiB off). */
+        in_ptr  = &r->input[-(s32)d->input];
+        out_ptr = &r->input[-(s32)d->output];
+#else
         in_ptr  = &r->input[-d->input];
         out_ptr = &r->input[-d->output];
+#endif
 
         if (in_ptr == prev_out_ptr) {
             gain  = buff2;
@@ -288,7 +295,11 @@ Acmd *_loadOutputBuffer(ALFx *r, ALDelay *d, s32 buff, s32 incount, Acmd *p)
         count = (s32)fincount;
         d->rs->delta = fincount - (f32)count;
 
+#ifdef GLOVER_PORT
+        out_ptr = &r->input[-((s32)(d->output - d->rsdelta))];
+#else
         out_ptr = &r->input[-(d->output - d->rsdelta)];
+#endif
         ramalign = ((s32)out_ptr & 0x7) >> 1;
 
         ptr = _loadBuffer(r, out_ptr - ramalign, rbuff, count + ramalign, ptr);
@@ -300,7 +311,11 @@ Acmd *_loadOutputBuffer(ALFx *r, ALDelay *d, s32 buff, s32 incount, Acmd *p)
         d->rs->first = 0;
         d->rsdelta += count - incount;
     } else {
+#ifdef GLOVER_PORT
+        out_ptr = &r->input[-(s32)d->output];
+#else
         out_ptr = &r->input[-d->output];
+#endif
         ptr = _loadBuffer(r, out_ptr, buff, incount, ptr);
     }
 

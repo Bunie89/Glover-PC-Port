@@ -45,6 +45,9 @@
 #include "texbank.h"
 #include "text.h"
 #include "wind.h"
+#ifdef GLOVER_PORT
+#include "port_gfx.h"
+#endif
 #include "worldobj.h"
 #include "PR/gbi.h"
 
@@ -997,6 +1000,41 @@ static void blurDraw(BlurTrail *n) {
         }
         return;
     }
+#ifdef GLOVER_PORT
+    if (portGfxReady()) {
+        PortGfxDynVertex tris[96];
+        s32 out = 0;
+        s32 kk;
+
+        {
+            static const int order[6] = { 0, 2, 1, 1, 2, 3 };
+            for (kk = 0; kk + 3 < nv && out + 6 <= 96; kk += 2) {
+                s32 c;
+                for (c = 0; c < 6; c++) {
+                    s32 vi = i + kk + order[c];
+                    tris[out].x = (f32)n->vtx[n->vtxBuf][vi].v.ob[0];
+                    tris[out].y = (f32)n->vtx[n->vtxBuf][vi].v.ob[1];
+                    tris[out].z = (f32)n->vtx[n->vtxBuf][vi].v.ob[2];
+                    tris[out].u = 0.0f;
+                    tris[out].v = 0.0f;
+                    tris[out].r = n->vtx[n->vtxBuf][vi].v.cn[0];
+                    tris[out].g = n->vtx[n->vtxBuf][vi].v.cn[1];
+                    tris[out].b = n->vtx[n->vtxBuf][vi].v.cn[2];
+                    tris[out].a = n->vtx[n->vtxBuf][vi].v.cn[3];
+                    out++;
+                }
+            }
+            if (out > 0) {
+                /* Blur trails clear G_FOG and both cull modes (gBlurRenderDl). */
+                portGfxMotionKey(n, NULL);
+                portGfxDrawWorldTriangles(tris, out, NULL, 1.0f, 1, 0, 0);
+                portGfxMotionKey(NULL, NULL);
+            }
+        }
+        n->vtxBuf = 1 - n->vtxBuf;
+        return;
+    }
+#endif
     for (;;) {
         if (nv > 30) {
             gSPVertex(gDisplayListHead++, &n->vtx[n->vtxBuf][i], 30, 0);

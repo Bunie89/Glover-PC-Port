@@ -81,7 +81,11 @@ s32 alSaveParam(void *filter, s32 paramID, void *param)
             f->filter.source = (ALFilter *)param;
             break;
         case AL_FILTER_SET_DRAM:
+#ifdef GLOVER_PORT
+            f->dramout = (uintptr_t)param;
+#else
             f->dramout = (s32)param;
+#endif
             break;
     }
     return 0;

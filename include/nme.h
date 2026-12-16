@@ -124,7 +124,12 @@ void nmeSpinParticles(Vec3f *pos);
 
 /* gNmeTypes[0].scale seen as a Vec3f array (an offset in
  * linker_scripts/hardcoded_syms.txt; puzzle.c, ball.c and cheat.c use it). */
+#ifdef GLOVER_PORT
+/* gNmeTypes[0].scale seen as a Vec3f array. */
+#define D_801EFDE8 ((Vec3f *)&gNmeTypes[0].scale)
+#else
 extern Vec3f D_801EFDE8[];
+#endif
 extern u8 *gNmeModelNames[];   /* the model file per type; the type IS the index */
 extern s32 gNmeCount;          /* gNmes in use */
 extern NmeType gNmeTypes[];    /* the constants per type */

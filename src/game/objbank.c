@@ -43,6 +43,9 @@
 #include "texbank.h"
 #include "text.h"
 #include "wind.h"
+#ifdef GLOVER_PORT
+#include "port_gfx.h"
+#endif
 
 /* This object's .data: the counter mdlRelocate numbers its "OFTC%d" copies
  * with (game.c resets it). */
@@ -117,6 +120,17 @@ extern void memcpy(void *dst, void *src, s32 len);
 extern s32 sprintf(void *buf, void *fmt, ...);
 extern f32 sqrtf(f32 arg0);
 
+#ifdef GLOVER_PORT
+/* Native Gfx address words are uintptr_t; the matching tree's 32-bit word
+ * took the original address expression directly. */
+#define OBJ_W1_PTR(p) ((uintptr_t)(p))
+#define OBJ_VTX_PTR(p) ((uintptr_t)(p))
+#else
+#define OBJ_W1_PTR(p) (p)
+#define OBJ_VTX_PTR(p) ((u32)(p))
+#endif
+
+#ifndef GLOVER_PORT
 static void dlRelocate(u8 *dl, s32 base, Obj *node);
 static void mdlRelocate(Obj *node, s32 base);
 static f32 meshRadius(Unk80151EC0 *mesh);
@@ -281,8 +295,10 @@ static void mdlRelocate(Obj *node, s32 base) {
         mdlRelocate(node->next, base);
     }
 }
+#endif /* !GLOVER_PORT */
 
 /* DMA object bank `bank` into a free slot and relocate its models. */
+#ifndef GLOVER_PORT
 void objBankLoad(s32 bank) {
     s32 data;
     u8 *romStart;
@@ -625,6 +641,14 @@ void objBankLoad(s32 bank) {
         fadeCreate();
     }
 }
+#else
+/* Native object-bank loading is bridged from the port asset layer
+ * (port/game/game_assets.c). */
+extern int portObjBankLoad(s32 bank);
+void objBankLoad(s32 bank) {
+    portObjBankLoad(bank);
+}
+#endif
 
 /* The distance of a mesh's furthest vertex from its origin. */
 static f32 meshRadius(Unk80151EC0 *mesh) {
@@ -682,6 +706,32 @@ void objFind(ActSkel **out, s32 key, u8 *name, s32 verbose) {
 }
 
 /* The node of a model tree whose first word is `key`, or NULL. */
+#ifdef GLOVER_PORT
+MdlNode *mdlFindNode(MdlNode *tree, s32 key) {
+    MdlNode *node = NULL;
+
+    if (tree == NULL) {
+        return NULL;
+    }
+    node = tree;
+    if (node->unk00 == key) {
+        return node;
+    }
+    if (tree->child != NULL) {
+        node = mdlFindNode(tree->child, key);
+        if ((node != NULL) && (node->unk00 == key)) {
+            return node;
+        }
+    }
+    if (tree->next != NULL) {
+        node = mdlFindNode(tree->next, key);
+        if ((node != NULL) && (node->unk00 == key)) {
+            return node;
+        }
+    }
+    return NULL;
+}
+#else
 Unk80152220 *mdlFindNode(Unk80152220 *tree, s32 key) {
     Unk80152220 *node = NULL;
 
@@ -703,6 +753,7 @@ Unk80152220 *mdlFindNode(Unk80152220 *tree, s32 key) {
     }
     return NULL;
 }
+#endif
 
 
 static void objFindNode(void **out, s32 key) {
@@ -728,6 +779,12 @@ static void objFindNode(void **out, s32 key) {
 }
 
 
+#ifdef GLOVER_PORT
+u8 *loadLandscape(s32 count) {
+    extern u8 *portGameLoadLandscape(s32 count);
+    return portGameLoadLandscape(count);
+}
+#else
 u8 *loadLandscape(s32 count) {
     u8 *p;
     u8 *ret;
@@ -756,7 +813,14 @@ u8 *loadLandscape(s32 count) {
     DMAMemory(ret, p, p + size.v);
     return ret;
 }
+#endif /* GLOVER_PORT */
 
+#ifdef GLOVER_PORT
+u8 *loadRecord(s32 count) {
+    extern u8 *portGameLoadRecord(s32 count);
+    return portGameLoadRecord(count);
+}
+#else
 u8 *loadRecord(s32 count) {
     u8 *p;
     u8 *ret;
@@ -786,9 +850,22 @@ u8 *loadRecord(s32 count) {
     DMAMemory(ret, p, p + size.v);
     return ret;
 }
+#endif /* GLOVER_PORT */
 
 /* Draw a node's mesh: its vertices in batches, a texture per triangle. */
 void meshDraw(MdlNode *node) {
+#ifdef GLOVER_PORT
+    if (portGfxReady()) {
+        int cutout = (node->flags.h.h32 & MDL_FLAG_TOGGLE4) != 0;
+        int alphaMode = gRenderXlu != 0
+                            ? (cutout ? (PORT_GFX_ALPHA_TEX | PORT_GFX_ALPHA_CUTOUT) : 0)
+                            : (cutout ? PORT_GFX_ALPHA_CUTOUT : 0);
+        portGfxDrawMeshNode(node, (const f32 (*)[4])gMtxStack.cur.m, 0,
+                            (f32)(gDrawAlpha & 0xFF) / 255.0f,
+                            gRenderXlu != 0, alphaMode);
+        return;
+    }
+#endif
     s32 batch;
     s32 j;
     s32 tri;
@@ -843,7 +920,7 @@ void meshDraw(MdlNode *node) {
         }
         gfx = gDisplayListHead++;
         gfx->w0 = GVTXW0(10);
-        gfx->w1 = (u32)vtx;
+        gfx->w1 = OBJ_VTX_PTR(vtx);
         k = 0;
         for (;;) {
             if (k >= 10) {
@@ -884,7 +961,7 @@ void meshDraw(MdlNode *node) {
         tri = tri - rest;
         gfx = gDisplayListHead++;
         gfx->w0 = GVTXW0(rest);
-        gfx->w1 = (u32)vtx;
+        gfx->w1 = OBJ_VTX_PTR(vtx);
         idx = 0;
         batch = 0;
         for (;;) {
@@ -911,6 +988,18 @@ void meshDraw(MdlNode *node) {
  * each vertex load and at the end; mdlDrawNode uses it for MDL_FLAG_COLOUR2
  * nodes. What the second set is (colours or normals) the code does not show. */
 void meshDrawColour2(MdlNode *node) {
+#ifdef GLOVER_PORT
+    if (portGfxReady()) {
+        int cutout = (node->flags.h.h32 & MDL_FLAG_TOGGLE4) != 0;
+        int alphaMode = gRenderXlu != 0
+                            ? (cutout ? (PORT_GFX_ALPHA_TEX | PORT_GFX_ALPHA_CUTOUT) : 0)
+                            : (cutout ? PORT_GFX_ALPHA_CUTOUT : 0);
+        portGfxDrawMeshNode(node, (const f32 (*)[4])gMtxStack.cur.m, 1,
+                            (f32)(gDrawAlpha & 0xFF) / 255.0f,
+                            gRenderXlu != 0, alphaMode);
+        return;
+    }
+#endif
     s32 batch;
     s32 j;
     s32 tri;
@@ -964,7 +1053,7 @@ void meshDrawColour2(MdlNode *node) {
         }
         gfx = gDisplayListHead++;
         gfx->w0 = GVTXW0(10);
-        gfx->w1 = (u32)vtx;
+        gfx->w1 = OBJ_VTX_PTR(vtx);
         gfx = gDisplayListHead++;
         gfx->w0 = G_RDPPIPESYNC << 24;
         gfx->w1 = 0;
@@ -1007,7 +1096,7 @@ void meshDrawColour2(MdlNode *node) {
         tri = tri - rest;
         gfx = gDisplayListHead++;
         gfx->w0 = GVTXW0(rest);
-        gfx->w1 = (u32)vtx;
+        gfx->w1 = OBJ_VTX_PTR(vtx);
         idx = 0;
         batch = 0;
         for (;;) {
@@ -1038,7 +1127,11 @@ void meshDrawColour2(MdlNode *node) {
  * and t while gTexMirror is set. */
 void texLoad(Texture *tex) {
     Gfx *gfx;
-
+#ifdef GLOVER_PORT
+    (void)tex;
+    (void)gfx;
+    return; /* textures upload lazily in the GL renderer */
+#endif
     if (tex == 0) {
         return;
     }
@@ -1051,7 +1144,7 @@ void texLoad(Texture *tex) {
         if (gTexMirror != 0) {
             gfx = gDisplayListHead++;
             gfx->w0 = (G_SETTIMG << 24) | ((tex->fmt & 7) << 21) | (G_IM_SIZ_16b << 19);
-            gfx->w1 = tex->pixels;
+            gfx->w1 = OBJ_W1_PTR(tex->pixels);
             gfx = gDisplayListHead++;
             gfx->w0 = (G_SETTILE << 24) | ((tex->fmt & 7) << 21) | (G_IM_SIZ_16b << 19);
             gfx->w1 = 0x07000000 | 0 | (1 << 18) | ((tex->maskt & 0xF) << 14) | 0 | (1 << 8) | ((tex->masks & 0xF) << 4) | 0;
@@ -1073,7 +1166,7 @@ void texLoad(Texture *tex) {
         } else {
             gfx = gDisplayListHead++;
             gfx->w0 = (G_SETTIMG << 24) | ((tex->fmt & 7) << 21) | (G_IM_SIZ_16b << 19);
-            gfx->w1 = tex->pixels;
+            gfx->w1 = OBJ_W1_PTR(tex->pixels);
             gfx = gDisplayListHead++;
             gfx->w0 = (G_SETTILE << 24) | ((tex->fmt & 7) << 21) | (G_IM_SIZ_16b << 19);
             gfx->w1 = 0x07000000 | 0 | (0 << 18) | ((tex->maskt & 0xF) << 14) | 0 | (0 << 8) | ((tex->masks & 0xF) << 4) | 0;
@@ -1100,7 +1193,7 @@ void texLoad(Texture *tex) {
         gfx->w1 = 0x8000;
         gfx = gDisplayListHead++;
         gfx->w0 = (G_SETTIMG << 24) | (G_IM_SIZ_16b << 19);
-        gfx->w1 = tex->palette;
+        gfx->w1 = OBJ_W1_PTR(tex->palette);
         gfx = gDisplayListHead++;
         gfx->w0 = G_RDPTILESYNC << 24;
         gfx->w1 = 0;
@@ -1119,7 +1212,7 @@ void texLoad(Texture *tex) {
         if (gTexMirror != 0) {
             gfx = gDisplayListHead++;
             gfx->w0 = (G_SETTIMG << 24) | ((tex->fmt & 7) << 21) | (G_IM_SIZ_16b << 19);
-            gfx->w1 = tex->pixels;
+            gfx->w1 = OBJ_W1_PTR(tex->pixels);
             gfx = gDisplayListHead++;
             gfx->w0 = (G_SETTILE << 24) | ((tex->fmt & 7) << 21) | (G_IM_SIZ_16b << 19);
             gfx->w1 = 0x07000000 | 0 | (1 << 18) | ((tex->maskt & 0xF) << 14) | 0 | (1 << 8) | ((tex->masks & 0xF) << 4) | 0;
@@ -1141,7 +1234,7 @@ void texLoad(Texture *tex) {
         } else {
             gfx = gDisplayListHead++;
             gfx->w0 = (G_SETTIMG << 24) | ((tex->fmt & 7) << 21) | (G_IM_SIZ_16b << 19);
-            gfx->w1 = tex->pixels;
+            gfx->w1 = OBJ_W1_PTR(tex->pixels);
             gfx = gDisplayListHead++;
             gfx->w0 = (G_SETTILE << 24) | ((tex->fmt & 7) << 21) | (G_IM_SIZ_16b << 19);
             gfx->w1 = 0x07000000 | 0 | (0 << 18) | ((tex->maskt & 0xF) << 14) | 0 | (0 << 8) | ((tex->masks & 0xF) << 4) | 0;
@@ -1168,7 +1261,7 @@ void texLoad(Texture *tex) {
         gfx->w1 = 0x8000;
         gfx = gDisplayListHead++;
         gfx->w0 = (G_SETTIMG << 24) | (G_IM_SIZ_16b << 19);
-        gfx->w1 = tex->palette;
+        gfx->w1 = OBJ_W1_PTR(tex->palette);
         gfx = gDisplayListHead++;
         gfx->w0 = G_RDPTILESYNC << 24;
         gfx->w1 = 0;
@@ -1187,7 +1280,7 @@ void texLoad(Texture *tex) {
         if (gTexMirror != 0) {
             gfx = gDisplayListHead++;
             gfx->w0 = (G_SETTIMG << 24) | ((tex->fmt & 7) << 21) | (G_IM_SIZ_16b << 19);
-            gfx->w1 = tex->pixels;
+            gfx->w1 = OBJ_W1_PTR(tex->pixels);
             gfx = gDisplayListHead++;
             gfx->w0 = (G_SETTILE << 24) | ((tex->fmt & 7) << 21) | (G_IM_SIZ_16b << 19);
             gfx->w1 = 0x07000000 | 0 | (1 << 18) | ((tex->maskt & 0xF) << 14) | 0 | (1 << 8) | ((tex->masks & 0xF) << 4) | 0;
@@ -1209,7 +1302,7 @@ void texLoad(Texture *tex) {
         } else {
             gfx = gDisplayListHead++;
             gfx->w0 = (G_SETTIMG << 24) | ((tex->fmt & 7) << 21) | (G_IM_SIZ_16b << 19);
-            gfx->w1 = tex->pixels;
+            gfx->w1 = OBJ_W1_PTR(tex->pixels);
             gfx = gDisplayListHead++;
             gfx->w0 = (G_SETTILE << 24) | ((tex->fmt & 7) << 21) | (G_IM_SIZ_16b << 19);
             gfx->w1 = 0x07000000 | 0 | (0 << 18) | ((tex->maskt & 0xF) << 14) | 0 | (0 << 8) | ((tex->masks & 0xF) << 4) | 0;
@@ -1233,6 +1326,24 @@ void texLoad(Texture *tex) {
     }
 }
 
+#ifdef GLOVER_PORT
+/* The port host loop is the graphics thread; the cross-thread handshake
+ * becomes two flag stores. */
+void stopDrawing(char *requester) {
+    (void)requester;
+    gDrawRequest = 0;
+    gDrawActive = 0;
+    gDrawStopped = 1;
+}
+
+void startDrawing(char *requester) {
+    (void)requester;
+    gDrawRequest = 1;
+    gDrawActive = 1;
+    gDrawStopped = 0;
+    gDrawBackdropsOnly = 0;
+}
+#else
 /* Ask the graphics thread to stop drawing and wait until it has; `requester`
  * names the caller in the message. */
 void stopDrawing(char *requester) {
@@ -1262,4 +1373,5 @@ void startDrawing(char *requester) {
     gDrawStopped = 0;
     gDrawBackdropsOnly = 0;
 }
+#endif /* !GLOVER_PORT */
 

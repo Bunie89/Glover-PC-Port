@@ -66,9 +66,19 @@
 #include "wind.h"
 #include "worldobj.h"
 #include "PR/gbi.h"
+#ifdef GLOVER_PORT
+#include "port_debug.h"
+#include "port_gfx.h"
+#endif
 
 #define GFX_TASKS   10     /* graphics tasks per frame */
+#ifdef GLOVER_PORT
+/* The command stream is pointer-widened to 16-byte Gfx; keep the same
+ * command-count budget as the 8-byte N64 list. */
+#define GFX_DL_MAX  (0x4E20 * (s32)(sizeof(Gfx) / 8))
+#else
 #define GFX_DL_MAX  0x4E20 /* "Overran the graphics list" from here */
+#endif
 #define GFX_DONE_MSG 2     /* a task's done message (gGfxDoneMsg) */
 #define MICROCODE_F3DEX_FIFO 4 /* gMicrocode: F3DEX_fifo */
 
@@ -177,9 +187,16 @@ extern s32  osGetCount(void);
 
 extern f32  sqrtf(f32);
 extern TextEntry *gCheatText;
+#ifdef GLOVER_PORT
+/* Splat's names for gFadePlane.scale.x/.y/.z. */
+#define D_8028D8A4 gFadePlane.scale.x
+#define D_8028D8A8 gFadePlane.scale.y
+#define D_8028D8AC gFadePlane.scale.z
+#else
 extern f32 D_8028D8A4;
 extern f32 D_8028D8A8;
 extern f32 D_8028D8AC;
+#endif
 
 extern Vec3f  gViewEye[];
 extern f32 gLookUpX;
@@ -258,6 +275,19 @@ static void mainproc(void *arg);
 void func_8013F2E4(void);
 static void levelUpdate(void);
 
+#ifdef GLOVER_PORT
+/* Every debugPrint call formats into gDebugBuf immediately before calling
+ * here; the ROM's sprintf return value is the buffer pointer/aliased scalar,
+ * so the host logging path reads the buffer directly. */
+void debugPrint(s32 arg0) {
+    (void)arg0;
+    portDebugPrint((const char *)gDebugBuf);
+}
+
+void debugCrash(char *label) {
+    portDebugCrash(label);
+}
+#else
 /* Stub: takes an argument and does nothing. */
 void debugPrint(s32 arg0) {
 }
@@ -265,6 +295,7 @@ void debugPrint(s32 arg0) {
 void debugCrash(char *label) {
     debugPrint(sprintf(&gDebugBuf, "\n\nCRASHED %s!!!!!!!!!!!!!!!\n", label));
 }
+#endif
 
 void boot(void) {
     u32 i;
@@ -352,6 +383,20 @@ void gfxSetupView(void) {
     gSPMatrix(gDisplayListHead++, OS_K0_TO_PHYSICAL(gGfxFrame), G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
     gSPMatrix(gDisplayListHead++, OS_K0_TO_PHYSICAL(gGfxFrame + 0x4080), G_MTX_PROJECTION | G_MTX_MUL | G_MTX_NOPUSH);
     gSPPerspNormalize(gDisplayListHead++, perspNorm);
+#ifdef GLOVER_PORT
+    if (portGfxReady()) {
+        extern void guMtxL2F(f32 mf[4][4], Mtx *m);
+        f32 perspF[4][4];
+        f32 lookF[4][4];
+
+        guMtxL2F(perspF, (Mtx *)gGfxFrame);
+        guMtxL2F(lookF, (Mtx *)(gGfxFrame + 0x4080));
+        portGfxSetProjectionRows((const f32 (*)[4])perspF,
+                                 (const f32 (*)[4])lookF);
+        portGfxSetFog(gFog.enable, gFog.r, gFog.g, gFog.b,
+                      (f32)gFog.min, (f32)gFog.max);
+    }
+#endif
 }
 
 void gfxSetupViewOrigin(void) {
@@ -378,11 +423,32 @@ void gfxSetupViewOrigin(void) {
     g->w1 = perspNorm;
 
     gRenderZBuffer = 0;
+#ifdef GLOVER_PORT
+    if (portGfxReady()) {
+        extern void guMtxL2F(f32 mf[4][4], Mtx *m);
+        f32 perspF[4][4];
+        f32 lookF[4][4];
+
+        guMtxL2F(perspF, (Mtx *)gGfxFrame);
+        guMtxL2F(lookF, (Mtx *)((u8 *)gGfxFrame + 0x40C0));
+        portGfxSetProjectionRows((const f32 (*)[4])perspF,
+                                 (const f32 (*)[4])lookF);
+        portGfxSetFog(0, 0, 0, 0, 0.0f, 1.0f);
+    }
+#endif
 }
 
 void gfxSetRenderMode(void) {
     Gfx *g;
 
+#ifdef GLOVER_PORT
+    if (portGfxReady()) {
+        portGfxSetRenderState(gRenderZBuffer, gRenderXlu,
+                              (float)(gDrawAlpha & 0xFF) / 255.0f);
+        portGfxSetFog(gFog.enable, gFog.r, gFog.g, gFog.b,
+                      (f32)gFog.min, (f32)gFog.max);
+    }
+#endif
     g = gDisplayListHead++;
     g->w0 = G_RDPPIPESYNC << 24;
     g->w1 = 0;
@@ -746,7 +812,11 @@ static void gfxRspInit(void) {
 
     g = gDisplayListHead++;
     g->w0 = (G_MOVEMEM << 24) | 0x800010;
+#ifdef GLOVER_PORT
+    g->w1 = (uintptr_t)gViewport;
+#else
     g->w1 = (u32)gViewport;
+#endif
 
     g = gDisplayListHead++;
     g->w0 = G_CLEARGEOMETRYMODE << 24;
@@ -867,7 +937,11 @@ static void gfxClearZBuffer(void) {
 
     gfx = gDisplayListHead++;
     gfx->w0 = (G_SETCIMG << 24) | 0x10013F;
+#ifdef GLOVER_PORT
+    gfx->w1 = (uintptr_t)&D_430;
+#else
     gfx->w1 = (u32)&D_430;
+#endif
     gfx = gDisplayListHead++;
     gfx->w0 = G_RDPPIPESYNC << 24;
     gfx->w1 = 0;
@@ -1294,7 +1368,11 @@ static void mainproc(void *arg) {
     gGfxTaskQ = schedGetGfxTaskQ(&gSched);
     gGfxDoneMsg = GFX_DONE_MSG;
     osViSetSpecialFeatures(OS_VI_GAMMA_OFF | OS_VI_GAMMA_DITHER_ON | OS_VI_DIVOT_OFF | OS_VI_DITHER_FILTER_ON);
+#ifdef GLOVER_PORT
+    portHeapInit();
+#else
     jallocInit(&gHeap, 0x80400000 - (s32)&gHeap);
+#endif
 
     gGfxTasks = gGfxTaskPtrs;
     i = 0;
@@ -1479,3 +1557,175 @@ static void levelUpdate(void) {
     }
     profStop(PROF_MAIN);
 }
+
+#ifdef GLOVER_PORT
+/* Host scheduler entry point for the in-level logic pass (W3). */
+void portGameLevelUpdate(void) {
+    levelUpdate();
+}
+
+/* One-time host setup for main's graphics-thread state that mainproc would
+ * otherwise initialize.  The port's frame loop drives execution explicitly. */
+void portGameGfxInit(void) {
+    s32 i;
+
+    osCreateMesgQueue(&gGfxMesgQ, gGfxMesgBuf, 8);
+    gGfxDoneMsg = GFX_DONE_MSG;
+    gGfxTasks = gGfxTaskPtrs;
+    i = 0;
+    while (i < GFX_TASKS) {
+        gGfxTasks[i] = &gGfxTaskRecords[i];
+        gGfxTasks[i]->type = 1;
+        gGfxTasks[i]->taskFlags = 0;
+        gGfxTasks[i]->ucodeSize = 0x1000;
+        gGfxTasks[i]->ucodeDataSize = 0x800;
+        gGfxTasks[i]->dramStack = (void *)((uintptr_t)&gDramStack & ~(uintptr_t)0xF);
+        gGfxTasks[i]->dramStackSize = 0x400;
+        gGfxTasks[i]->outputBuff = gGfxFifo;
+        gGfxTasks[i]->outputBuffSize = &D_801F6030;
+        gGfxTasks[i]->yieldDataPtr = &gGfxYieldBuf;
+        gGfxTasks[i]->yieldDataSize = 0xC00;
+        gGfxTasks[i]->next = 0;
+        gGfxTasks[i]->flags = 0;
+        gGfxTasks[i]->msgQ = &gGfxMesgQ;
+        gGfxTasks[i]->msg = &gGfxDoneMsg;
+        i++;
+    }
+    gGfxTasks = &gGfxTaskPtrs[GFX_TASKS];
+    i = 0;
+    while (i < GFX_TASKS) {
+        gGfxTasks[i] = &gGfxTaskRecords[GFX_TASKS + i];
+        gGfxTasks[i]->type = 1;
+        gGfxTasks[i]->taskFlags = 0;
+        gGfxTasks[i]->ucodeSize = 0x1000;
+        gGfxTasks[i]->ucodeDataSize = 0x800;
+        gGfxTasks[i]->dramStack = (void *)((uintptr_t)&gDramStack & ~(uintptr_t)0xF);
+        gGfxTasks[i]->dramStackSize = 0x400;
+        gGfxTasks[i]->outputBuff = gGfxFifo;
+        gGfxTasks[i]->outputBuffSize = &D_801F6030;
+        gGfxTasks[i]->yieldDataPtr = &gGfxYieldBuf;
+        gGfxTasks[i]->yieldDataSize = 0xC00;
+        gGfxTasks[i]->next = 0;
+        gGfxTasks[i]->flags = 0;
+        gGfxTasks[i]->msgQ = &gGfxMesgQ;
+        gGfxTasks[i]->msg = &gGfxDoneMsg;
+        i++;
+    }
+    gGfxFrame = (u8 *)&gGfxFrames[gFrameIndex];
+    gGfxTasks = &gGfxTaskPtrs[gFrameIndex * GFX_TASKS];
+    gFramebuffers[0] = gFramebuffer0;
+    gFramebuffers[1] = gFramebuffer1;
+}
+
+/* One graphics-thread frame (the SCHED_FRAME_MSG body) without submitting
+ * tasks to the scheduler.  Draw/state passes still run so their logic side
+ * effects (animation stepping, camera cutscene tracking, mesh deformation,
+ * HUD/fade updates) match the N64 frame loop. */
+void portGameGraphicsFrame(void) {
+    f32 moved;
+    f32 jumpDistSq;
+    s32 dlLen;
+
+    if (gGfxTasksPending == 0) {
+        if (gDrawRequest == 1) {
+            gDrawActive = 1;
+        }
+        if (gDrawRequest == 0) {
+            gDrawActive = 0;
+        }
+    }
+    if (gGameState[0].level >= LEVEL_INTRO) {
+        if (gActors.sentinel.next->anim == NULL || gActors.sentinel.next->anim->ended == 0) {
+            gCamEye.pos = gCamColSphEye.pos;
+            gCamera.lookAt.pos = gCamColSphLook.pos;
+        }
+        gPlayerActor.alpha = 0;
+        gBall.alpha = 0;
+    }
+    gViewEye[gFrameIndex] = gCamEye.pos;
+    gViewAt[gFrameIndex] = gCamera.lookAt.pos;
+    camFaceLookAt();
+    if (gGameState[0].mode != GAME_MODE_MENU && gGameState[0].mode != GAME_MODE_LEVEL_SELECT &&
+        gModeFrames >= 0xB && gGameState[0].level >= LEVEL_INTRO) {
+        if (gGameState[0].level == LEVEL_SPACE_BOSS_2) {
+            jumpDistSq = 100000000.0f;
+        } else {
+            jumpDistSq = 2500.0f;
+        }
+        if (angleDist(gCamEye.rot.x, gCamera.prevPitch) > 0.5 ||
+            angleDist(gCamEye.rot.y, gCamera.prevYaw) > 0.5 ||
+            (vec3DistSq(&gCamEye.pos, &gCamEye.prevPos) > jumpDistSq &&
+             (moved = (vec3DistSq(&gCamera.lookAt.pos, &gCamera.lookAt.prevPos) > jumpDistSq) ? 1.0f : 0.0f) != 0.0f)) {
+            gCamEye.prevPos = gCamEye.pos;
+            gCamera.lookAt.prevPos = gCamera.lookAt.pos;
+            gfxSetupView();
+        }
+    }
+    if (gGfxFreeze != 0) {
+        return;
+    }
+    if (gFrameIndex != 0) {
+        gScreenSprs.dlNext = gScreenSprDl1;
+    } else {
+        gScreenSprs.dlNext = gScreenSprDl0;
+    }
+    gGfxFrameCount++;
+    gGfxFrame = (u8 *)&gGfxFrames[gFrameIndex];
+    gGfxTasks = &gGfxTaskPtrs[gFrameIndex * GFX_TASKS];
+    gDisplayListHead = (Gfx *)(gGfxFrame + 0x4100);
+    sGfxTaskCount = 1;
+    gGfxTasks[sGfxTaskCount]->dataPtr = gDisplayListHead;
+#ifdef GLOVER_PORT
+    if (portGfxReady()) {
+        portGfxBeginFrame();
+        if (gDrawActive != 0) {
+            portGfxClear(gFog.r, gFog.g, gFog.b);
+        } else {
+            portGfxClear(0, 0, 0);
+        }
+    }
+#endif
+    gfxInitState();
+    gfxClearZBuffer();
+    gfxClearFramebuffer();
+    gfxCloseTask(0, 0);
+    if (gDrawActive == 0 && gDrawBackdropsOnly == 0) {
+        goto swap;
+    }
+    if (gStatMtxBuilt == 0) {
+        gStatMtxBuilt = 1;
+        buildStatMtx();
+    }
+    gfxSetupView();
+    if (gGameState[0].mode == GAME_MODE_LEVEL_SELECT || gGameState[0].mode == GAME_MODE_TIME_TRIAL ||
+        gameModeHasWorld() != 0) {
+        backdropPlaceAll();
+    }
+    backdropDrawAll();
+    gfxCloseTask(1, 0);
+    if (gDrawBackdropsOnly != 0) {
+        goto swap;
+    }
+    if (gGameState[0].mode != GAME_MODE_ERROR) {
+        if (gWorldFrozen == 0 && gModeFrames >= 3) {
+            meshAnimateAll();
+        }
+        gfxDrawScene();
+    }
+    hudDraw();
+    textQueueDraw();
+    screenSprDrawOver();
+    screenFadeDraw();
+    gfxCloseTask(0, 0);
+swap:
+    gfxCloseTask(0, GFX_SWAPBUFFER);
+    dlLen = (s32)(gDisplayListHead - ((Gfx *)gGfxFrame + 0x820));
+    (void)dlLen;
+#ifdef GLOVER_PORT
+    if (portGfxReady()) {
+        portGfxEndFrame();
+    }
+#endif
+    screenFadeUpdate();
+}
+#endif

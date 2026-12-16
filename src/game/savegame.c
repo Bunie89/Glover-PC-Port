@@ -108,6 +108,9 @@ extern s32 sprintf(char *s, const char *fmt, ...);
 extern void *memcpy(void *dst, const void *src, u32 n);
 
 static void saveQueuePush(s16 cmd);
+#ifdef GLOVER_PORT
+static void portSaveDrain(void);
+#endif
 
 /* Push one command byte onto the queue. */
 static void saveQueuePush(s16 cmd) {
@@ -125,11 +128,58 @@ void saveQueuePop(void) {
     sSaveQueueCount--;
 }
 
+#ifdef GLOVER_PORT
+/* The port has no controller thread; run queued EEPROM commands inline. */
+static void portSaveDrain(void) {
+    while (gSaveQueue[0] != SAVE_CMD_NONE) {
+        switch (gSaveQueue[0]) {
+        case SAVE_CMD_WRITE_SCORES:
+            eepWriteScores();
+            break;
+        case SAVE_CMD_READ_SCORES:
+            eepReadScores();
+            break;
+        case SAVE_CMD_WRITE_TIMES:
+            eepWriteTimes();
+            break;
+        case SAVE_CMD_READ_TIMES:
+            eepReadTimes();
+            break;
+        case SAVE_CMD_WRITE_SLOTS:
+            eepWriteSlots();
+            break;
+        case SAVE_CMD_READ_SLOTS:
+            eepReadSlots();
+            break;
+        case SAVE_CMD_CHECK_SIGNATURE:
+            eepCheckSignature();
+            break;
+        case SAVE_CMD_WRITE_SIGNATURE:
+            eepWriteSignature();
+            break;
+        case SAVE_CMD_WRITE_CHECKSUMS:
+            eepWriteChecksums();
+            break;
+        case SAVE_CMD_READ_CHECKSUMS:
+            eepReadChecksums();
+            break;
+        default:
+            break;
+        }
+        saveQueuePop();
+    }
+}
+#endif
+
 void saveProbe(void) {
     sEepromPresent = osEepromProbe(&gSiMesgQ);
     saveQueuePush(SAVE_CMD_CHECK_SIGNATURE);
+#ifdef GLOVER_PORT
+    portSaveDrain();
+#else
     while (gSaveQueue[0] != SAVE_CMD_NONE) {
     }
+#endif
 }
 
 /* Empty the queue. */
@@ -145,59 +195,101 @@ void saveQueueClear(void) {
 /* One request per command, each blocking until the queue drains. */
 void saveLoadScores(void) {
     saveQueuePush(SAVE_CMD_READ_SCORES);
+#ifdef GLOVER_PORT
+    portSaveDrain();
+#else
     while (gSaveQueue[0] != SAVE_CMD_NONE) {
     }
+#endif
 }
 
 void saveStoreScores(void) {
     saveQueuePush(SAVE_CMD_WRITE_SCORES);
+#ifdef GLOVER_PORT
+    portSaveDrain();
+#else
     while (gSaveQueue[0] != SAVE_CMD_NONE) {
     }
+#endif
 }
 
 void saveLoadTimes(void) {
     saveQueuePush(SAVE_CMD_READ_TIMES);
+#ifdef GLOVER_PORT
+    portSaveDrain();
+#else
     while (gSaveQueue[0] != SAVE_CMD_NONE) {
     }
+#endif
 }
 
 void saveStoreTimes(void) {
     saveQueuePush(SAVE_CMD_WRITE_TIMES);
+#ifdef GLOVER_PORT
+    portSaveDrain();
+#else
     while (gSaveQueue[0] != SAVE_CMD_NONE) {
     }
+#endif
 }
 
 void saveLoadSlots(void) {
     saveQueuePush(SAVE_CMD_READ_SLOTS);
+#ifdef GLOVER_PORT
+    portSaveDrain();
+#else
     while (gSaveQueue[0] != SAVE_CMD_NONE) {
     }
+#endif
 }
 
 void saveStoreSlots(void) {
     saveQueuePush(SAVE_CMD_WRITE_SLOTS);
+#ifdef GLOVER_PORT
+    portSaveDrain();
+#else
     while (gSaveQueue[0] != SAVE_CMD_NONE) {
     }
+#endif
 }
 
 void saveStoreSignature(void) {
     saveQueuePush(SAVE_CMD_WRITE_SIGNATURE);
+#ifdef GLOVER_PORT
+    portSaveDrain();
+#else
     while (gSaveQueue[0] != SAVE_CMD_NONE) {
     }
+#endif
 }
 
 void saveLoadChecksums(void) {
     saveQueuePush(SAVE_CMD_READ_CHECKSUMS);
+#ifdef GLOVER_PORT
+    portSaveDrain();
+#else
     while (gSaveQueue[0] != SAVE_CMD_NONE) {
     }
+#endif
 }
 
 void saveStoreChecksums(void) {
     saveQueuePush(SAVE_CMD_WRITE_CHECKSUMS);
+#ifdef GLOVER_PORT
+    portSaveDrain();
+#else
     while (gSaveQueue[0] != SAVE_CMD_NONE) {
     }
+#endif
 }
 
 /* Spin for 20000 microseconds. The argument is not read: notes/matching/savegame.md. */
+#ifdef GLOVER_PORT
+/* The host EEPROM service is synchronous and timing has no gameplay effect. */
+void eepDelay(s16 arg0) {
+    (void)arg0;
+}
+#else
 void eepDelay(s16 arg0) {
     u64 now;
     u64 start;
@@ -207,6 +299,7 @@ void eepDelay(s16 arg0) {
         now = (osGetTime() * 1000000) / osClockRate;
     }
 }
+#endif
 
 /* The block transfers. In the first pair the settling delay is outside the
  * guard, in the rest inside it, as in the ROM: notes/matching/savegame.md. */

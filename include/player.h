@@ -297,7 +297,7 @@ extern s32 D_8028F1FC[];
  * show. */
 /* player.c's .bss begins: a rotation. */
 extern Quat gLocateOrient;
-extern s32 *gShinTexWords[2];
+extern TexWord *gShinTexWords[2];
 /* Glover's two skin textures (collect.c binds into them). */
 extern Texture *gGloveTex[2];
 extern Vec3f gTakeBallFollow;
@@ -345,7 +345,7 @@ extern Vec3f gSavedSphereOffset[8];
  * produces it. No larger struct is shown (see gShinTexWords above): in
  * particular nothing addresses gPlayerActor, the actor directly behind, from
  * this pair's base. */
-extern s32 *gShinPalWords[2];
+extern TexWord *gShinPalWords[2];
 
 /* An actor record: Glover, in actor.c's reading of actorTouchWarp
  * (the ROM does not name it). BASE: spBtweenUpdate (levplat.c)
@@ -356,6 +356,8 @@ extern s32 *gShinPalWords[2];
  * object and it starts at or below 0x802902D8. That it starts AT 0x802902D8
  * is from its being passed where an actor is expected. */
 extern Actor gPlayerActor;
+#ifndef GLOVER_PORT
 extern Blk D_80290300;
+#endif
 
 #endif /* PLAYER_H */

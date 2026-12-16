@@ -1,0 +1,68 @@
+name: port
+
+# Native PC port CI: ROM-free unit tests and builds.  The Linux job exercises
+# the portable headless path without SDL3/OpenGL; the MSYS2 job builds the
+# full SDL3 + OpenGL + XInput path on Windows.
+on:
+  push:
+    paths:
+      - "CMakeLists.txt"
+      - "port/**"
+      - "tools/port/**"
+      - "src/**"
+      - "include/**"
+      - "lib/**"
+      - ".github/workflows/port.yml"
+  pull_request:
+    paths:
+      - "CMakeLists.txt"
+      - "port/**"
+      - "tools/port/**"
+      - "src/**"
+      - "include/**"
+      - "lib/**"
+      - ".github/workflows/port.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-headless:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends build-essential cmake ninja-build python3
+      - name: Configure (headless stub, no SDL3/OpenGL required)
+        run: cmake -S . -B build-port -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGLOVER_PORT_SDL3=OFF -DGLOVER_PORT_OPENGL=OFF
+      - name: Build
+        run: cmake --build build-port
+      - name: Test
+        run: ctest --test-dir build-port --output-on-failure
+
+  windows-full:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-SDL3
+            mingw-w64-x86_64-python
+      - name: Configure
+        run: cmake -S . -B build-port -G Ninja -DCMAKE_BUILD_TYPE=Debug
+      - name: Build
+        run: cmake --build build-port
+      - name: Test
+        run: ctest --test-dir build-port --output-on-failure

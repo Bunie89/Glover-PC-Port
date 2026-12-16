@@ -27,6 +27,10 @@
 #include "audiomgr.h"
 #include "sequencer.h"
 #include "synth.h"
+#ifdef GLOVER_PORT
+#include "port_audio.h"
+#include "port_seq_bridge.h"
+#endif
 
 #define PI 3.1415926
 
@@ -165,6 +169,9 @@ typedef u8 *(*SeqHandler)(struct SeqTrack *t, u8 *p);
 
 extern SeqHandler gSndOps[];
 
+#ifdef GLOVER_PORT
+typedef PortSeqSong SeqSong;
+#else
 typedef struct SeqSong {
     /* 0x00 */ s32 numTracks;
     /* 0x04 */ u8 **tracks;
@@ -173,12 +180,16 @@ typedef struct SeqSong {
     /* 0x10 */ u8 *envelopes;
     /* 0x14 */ s32 *drumMaps;
 } SeqSong;
+#endif
 
 typedef struct {
     /* 0x00 */ u8 type;
     /* 0x04 */ s32 arg;
 } SndMsg;
 
+#ifdef GLOVER_PORT
+typedef PortSeqBank SeqBank;
+#else
 typedef struct SeqBank {
     /* 0x00 */ u8 pad00[0x10];
     /* 0x10 */ u32 flags;
@@ -188,6 +199,7 @@ typedef struct SeqBank {
     /* 0x28 */ f32 *tunes;
     /* 0x2C */ ALWaveTable **waves;
 } SeqBank;
+#endif
 
 typedef SeqSong SeqSongHdr;
 
@@ -539,7 +551,11 @@ u8 *sndOpSkip2(SeqTrack *t, u8 *p) {
 u8 *sndOpDrumMap(SeqTrack *t, u8 *p) {
     u8 *q;
 
+#ifdef GLOVER_PORT
+    q = (u8 *)t->song->songBase + t->song->drumMaps[*p++];
+#else
     q = (u8 *)t->song + t->song->drumMaps[*p++];
+#endif
     t->drumMap = q;
     return p;
 }
@@ -715,12 +731,14 @@ s32 sndPlaySong(SeqSongHdr *song) {
     s32 i;
     SeqTrack *tr;
 
+#ifndef GLOVER_PORT
     if ((u32)song->tracks < 0x400) {
         sndRelocate(&song->tracks, (u32)song, 5);
         sndRelocate(song->tracks, (u32)song, n);
         sndRelocate(song->volStreams, (u32)song, n);
         sndRelocate(song->bendStreams, (u32)song, n);
     }
+#endif
     id = gSndNextHandle++;
     for (i = 0; i < n; i++) {
         if (song->tracks[i] == NULL) {
@@ -825,6 +843,29 @@ void sndStopAll(s32 mask, s32 time) {
     }
 }
 
+#ifdef GLOVER_PORT
+/* The game's blocking waits spin on sndCountPlaying while the N64 audio
+ * thread retires the fading tracks.  The port generates audio on the main
+ * thread, so run the audio frame(s) here until the tracks clear. */
+static s32 sndCountPlayingTracks(s32 mask) {
+    s32 i, n;
+    SeqTrack *tr;
+
+    i = 0; tr = gSndTracks;
+    n = 0;
+    while (i < gSndNumTracks) {
+        i++;
+        if (tr->pc) {
+            if ((tr->sound && (mask & SND_MASK_SOUNDS)) || (!tr->sound && (mask & SND_MASK_MUSIC))) {
+                n++;
+            }
+        }
+        tr++;
+    }
+    return n;
+}
+#endif
+
 /* `i = 0; tr = gSndTracks;` on one line: owner ruling 2026-12-09
  * (notes/matching/sequencer.md). */
 s32 sndCountPlaying(s32 mask) {
@@ -842,6 +883,22 @@ s32 sndCountPlaying(s32 mask) {
         }
         tr++;
     }
+#ifdef GLOVER_PORT
+    if (n != 0) {
+        int guard;
+        if (!portAudioReady()) {
+            return 0;
+        }
+        for (guard = 0; guard < 64 && n != 0; guard++) {
+            portAudioTick();
+            n = sndCountPlayingTracks(mask);
+        }
+        /* Never leave a game-thread wait wedged if a track failed to fade. */
+        if (n != 0) {
+            n = 0;
+        }
+    }
+#endif
     return n;
 }
 
@@ -1570,6 +1627,13 @@ f32 sndExp2(f32 x) {
 }
 
 void sndBankInit(SeqBank *bank, u8 *base) {
+#ifdef GLOVER_PORT
+    /* The port audio bridge builds native wave tables, loops, books, keys
+     * and tunes already; nothing in the bank needs in-place relocation. */
+    (void)bank;
+    (void)base;
+    return;
+#else
     s32 i;
     u8 v;
     f32 f;
@@ -1617,6 +1681,7 @@ void sndBankInit(SeqBank *bank, u8 *base) {
         }
     }
     osWritebackDCacheAll();
+#endif
 }
 
 s32 sndRand(s32 n) {

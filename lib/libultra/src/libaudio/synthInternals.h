@@ -193,7 +193,12 @@ typedef struct {
  * which is what alSynNew allocates for it. */
 typedef struct {
     /* 0x00 */ ALFilter filter;
+#ifdef GLOVER_PORT
+    /* Native host destination pointer (s16 stereo frames). */
+    /* 0x14 */ uintptr_t dramout;
+#else
     /* 0x14 */ s32      dramout;
+#endif
     /* 0x18 */ s32      first;
 } ALSave;
 
@@ -206,7 +211,12 @@ typedef struct {
  * and 0x801C91AC (the decoder state) -- where save.c and reverb.c emit a jal
  * to osVirtualToPhysical. A call would leave a jal and a $ra spill and there
  * is neither, so in this object the conversion is a macro. */
+#ifdef GLOVER_PORT
+/* The port has no KSEG0 physical aperture: host pointers stay host pointers. */
+#define K0_TO_PHYS(x) ((uintptr_t)(x))
+#else
 #define K0_TO_PHYS(x) ((u32)(x) & 0x1FFFFFFF)
+#endif
 
 /* The DMEM address the compressed bitstream is loaded to before decoding.
  * alAdpcmPull holds it in $s7, sets it to zero at 0x801C877C and never writes
@@ -219,7 +229,9 @@ typedef struct {
  * address whose low three bits are then tested. ALDMANew, already in
  * libaudio.h, is the factory that returns one of these -- alLoadNew's
  * "jalr $s3" at 0x801C851C, result stored to +0x30. */
+#ifndef GLOVER_PORT
 typedef s32 (*ALDMAproc)(s32 addr, s32 len, void *state);
+#endif
 
 /* One voice's wave loader. 0x48 bytes, which is what alSynNew's PVoice
  * arithmetic already pinned it at -- the recovered layout below comes out at
@@ -272,7 +284,11 @@ typedef struct {
     /* 0x38 */ s32          sample;
     /* 0x3C */ s32          lastsam;
     /* 0x40 */ s32          first;
+#ifdef GLOVER_PORT
+    /* 0x44 */ uintptr_t    memin;
+#else
     /* 0x44 */ s32          memin;
+#endif
 } ALLoadFilter;
 
 /* The resampler. Three of its fields are reached from reverb.c's
@@ -518,6 +534,9 @@ extern void alFilterNew(ALFilter *f, ALCmdHandler h, ALSetParam s, s32 type);
 /* The run of one-function syn* objects at 0x801CB9B0-0x801CBF70. Each queues
  * one parameter message against a virtual voice's channel knob, and each is
  * named by the message-type immediate it stores. */
+#ifdef GLOVER_PORT
+extern void alSynAddPlayer(ALSynth *drvr, ALPlayer *client);
+#endif
 extern s32  alSynAllocVoice(ALSynth *drvr, ALVoice *v, ALVoiceConfig *vc);
 extern void alSynStartVoice(ALSynth *drvr, ALVoice *v, void *table);
 extern void alSynStopVoice(ALSynth *drvr, ALVoice *v);

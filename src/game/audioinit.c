@@ -28,6 +28,9 @@
 #include "texbank.h"
 #include "text.h"
 #include "wind.h"
+#ifdef GLOVER_PORT
+#include "port_audio.h"
+#endif
 
 #ident "$Revision: 1.17 $"
 #ident "$Revision: 1.49 $"
@@ -74,10 +77,12 @@ typedef struct {
 } AudioConfig; /* 0x48 */
 
 extern u8 gAudioBankData[];
+#ifndef GLOVER_PORT
 extern u8 D_B04D58A0[], D_B0607280[];
 /* Second names for 0xB04DA9A0 and 0xB04E3EE0 (owner ruling 2026-12-01;
  * notes/matching/audioinit.md). */
 extern u8 _B04D58A0SegmentRomEnd[], _B04E3EE0SegmentRomStart[];
+#endif
 extern u8 gAudioThreadPri;
 extern u8 gSched[];
 extern u8 gAudioHeap[];
@@ -99,6 +104,9 @@ static AudioConfig gAudioConfig;
 extern s32 sndInit(AudioConfig *config);
 
 void audioInit(void) {
+#ifdef GLOVER_PORT
+    portAudioRuntimeInit();
+#else
     gMusicBank.bank = gAudioBankData;
     DMAMemory(gMusicBank.bank, D_B04D58A0, _B04D58A0SegmentRomEnd);
     gSfxBank = (u8 *)gMusicBank.bank - (D_B04D58A0 - _B04D58A0SegmentRomEnd);
@@ -121,6 +129,7 @@ void audioInit(void) {
     gAudioConfig.dmaBufferLength = 0x600;
     gAudioHeapUsed = sndInit(&gAudioConfig);
     sndLoadBank(gMusicBank.bank, _B04E3EE0SegmentRomStart);
+#endif
 }
 
 /* Blocking cartridge read, split into 0x4000-byte transfers. */

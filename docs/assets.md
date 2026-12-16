@@ -11,7 +11,7 @@ repeat: [`../tools/gloverassets/README.md`](../tools/gloverassets/README.md)
 docstrings in [`../tools/gloverassets/gloverassets/`](../tools/gloverassets/gloverassets/)
 (`fla2.py`, `texture.py`, `model.py`, `audio.py`, `names.py`, `catalog.py`).
 The project README's sections "The asset region is built from files" and
-"Editing assets" ([`../README.md`](../README.md)) describe the build
+"Editing assets" ([`../DECOMPILATION.md`](../DECOMPILATION.md)) describe the build
 side.
 
 This page explains how the **game** finds and uses those files.
@@ -69,7 +69,7 @@ are in the `sfx` wave bank.
 
 ## Editing and rebuilding
 
-In short (the full procedure is in [`../README.md`](../README.md), "Editing
+In short (the full procedure is in [`../DECOMPILATION.md`](../DECOMPILATION.md), "Editing
 assets"):
 
 1. Build once so `assets_dump/` exists. Run `make assets-views` for PNG, OBJ
@@ -97,7 +97,7 @@ overwrites `rom_files/`, so keep copies of your edits.
 - Textures and models: the docstrings of `texture.py` and `model.py`.
 
 Never commit anything under `assets_dump/` or `boot_dump/`. It is derived
-from the copyrighted ROM ([`../README.md`](../README.md), "The ROM is not
+from the copyrighted ROM ([`../DECOMPILATION.md`](../DECOMPILATION.md), "The ROM is not
 part of this repository").
 
 ## Open questions

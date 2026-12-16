@@ -404,7 +404,11 @@ void landLoad(s32 level) {
      * guarantees a platform comes before anything that needs one. The ROM
      * does the same: the register carrying plat is passed uninitialised on
      * the first iteration. */
+#ifdef GLOVER_PORT
+    op = (s16)(((u16)p[0] << 8) | (u16)p[1]);
+#else
     op = *(u16 *)p;
+#endif
     while (op != LAND_OP_END) {
         p += 2;
         if (gGameState[0].mode == GAME_MODE_ERROR) {
@@ -533,7 +537,11 @@ void landLoad(s32 level) {
             nmeAddAttack(&p);
         }
         }
+#ifdef GLOVER_PORT
+        op = (s16)(((u16)p[0] << 8) | (u16)p[1]);
+#else
         op = *(u16 *)p;
+#endif
     }
 
     jfree(&script);
@@ -682,8 +690,39 @@ void platPlace(Plat *plat, Vec3f *pos, f32 lift) {
  * the handlers below have it in line at every read, which is what the ROM
  * shows, and the callers above use this copy (notes/matching/landload.md). */
 inline void landRead(void *dst, u8 **pp, s32 n) {
+#ifdef GLOVER_PORT
+    u8 *src = *pp;
+    u8 *out = (u8 *)dst;
+    s32 i;
+
+    /* The script is big-endian.  Scalar halfword/word reads and vectors of
+     * words are byte-swapped into the native destination; n == 8 is the
+     * model-name byte string and stays byte-for-byte.  Multi-element arrays
+     * use the looped wrappers below so 2 x s16 is not mistaken for one word. */
+    if (n == 2) {
+        u16 v = (u16)(((u16)src[0] << 8) | src[1]);
+        memcpy(out, &v, 2);
+    } else if (n == 8) {
+        memcpy(out, src, 8);
+    } else if ((n & 3) == 0) {
+        for (i = 0; i < n; i += 4) {
+            u32 v = ((u32)src[i] << 24) | ((u32)src[i + 1] << 16) |
+                    ((u32)src[i + 2] << 8) | (u32)src[i + 3];
+            memcpy(out + i, &v, 4);
+        }
+    } else if ((n & 1) == 0) {
+        for (i = 0; i < n; i += 2) {
+            u16 v = (u16)(((u16)src[i] << 8) | src[i + 1]);
+            memcpy(out + i, &v, 2);
+        }
+    } else {
+        memcpy(out, src, n);
+    }
+    *pp = src + n;
+#else
     memcpy(dst, *pp, n);
     *pp = *pp + n;
+#endif
 }
 
 /* The typed readers: one field of the script each, in the width the file
@@ -718,15 +757,36 @@ static inline void landReadVec3f(Vec3f *dst, u8 **pp) {
 }
 
 static inline void landReadS16s(s16 *dst, u8 **pp, s32 count) {
+#ifdef GLOVER_PORT
+    s32 i;
+    for (i = 0; i < count; i++) {
+        landRead(&dst[i], pp, sizeof(s16));
+    }
+#else
     landRead(dst, pp, count * sizeof(s16));
+#endif
 }
 
 static inline void landReadU16s(u16 *dst, u8 **pp, s32 count) {
+#ifdef GLOVER_PORT
+    s32 i;
+    for (i = 0; i < count; i++) {
+        landRead(&dst[i], pp, sizeof(u16));
+    }
+#else
     landRead(dst, pp, count * sizeof(u16));
+#endif
 }
 
 static inline void landReadF32s(f32 *dst, u8 **pp, s32 count) {
+#ifdef GLOVER_PORT
+    s32 i;
+    for (i = 0; i < count; i++) {
+        landRead(&dst[i], pp, sizeof(f32));
+    }
+#else
     landRead(dst, pp, count * sizeof(f32));
+#endif
 }
 
 /* Loads an actor's model by key and places it with unit scale. `inline`
@@ -752,6 +812,65 @@ inline void landActorSetup(Actor *actor, s32 modelKey, f32 x, f32 y, f32 z, s32 
 /* Ops LAND_OP_CAMEO and LAND_OP_CAMEO_INST: a "Cameo" and its "CameoInst"
  * steps. The cases stand in the ROM's order, not numeric. */
 static s32 landOpCameo(s16 op, u8 **pp) {
+#ifdef GLOVER_PORT
+    u8 *inst;
+    CameoInst *step;
+    Seq *c;
+
+    if (op == LAND_OP_CAMEO) {
+        /* The N64 record is 0x60 bytes: a 0x10-byte header and 20 4-byte
+         * inst pointers. Keep the same 20-entry capacity with 8-byte host
+         * pointers. */
+        gLandCameo = jalloc(sizeof(Seq) + 19 * sizeof(CameoInst *), 1, "Cameo");
+        cameoLink(gLandCameo);
+        return 1;
+    }
+    if (op != LAND_OP_CAMEO_INST) {
+        return 0;
+    }
+    inst = jalloc(0x1C, 1, "CameoInst");
+    step = (CameoInst *)inst;
+    landRead(&step->op, pp, 2);
+    switch (step->op) {
+    case 0:
+        landRead(&step->target, pp, 2);
+        landRead(&step->arg.s.unk00, pp, 2);
+        landRead(&step->arg.s.unk02, pp, 2);
+        landRead(&step->speed, pp, 4);
+        break;
+    case 1:
+        landRead(&step->target, pp, 2);
+        landRead(&step->arg.v, pp, 0xC);
+        break;
+    case 5:
+        landRead(&step->target, pp, 2);
+        break;
+    case 2:
+        landRead(&step->target, pp, 2);
+        landRead(&step->arg.v, pp, 0xC);
+        landRead(&step->speed, pp, 4);
+        break;
+    case 3:
+        landRead(&step->target, pp, 2);
+        landRead(&step->arg.f, pp, 4);
+        break;
+    case 4:
+        landRead(&step->target, pp, 2);
+        landRead(&step->arg.s.unk00, pp, 2);
+        landRead(&step->arg.s.unk02, pp, 2);
+        break;
+    case 6:
+        landRead(&step->arg.s.unk00, pp, 2);
+        landRead(&step->arg.s.unk02, pp, 2);
+        break;
+    }
+    landRead(&step->length, pp, 2);
+    landRead(&step->trigger, pp, 2);
+    c = gLandCameo;
+    c->insts[c->count] = step;
+    c->count = c->count + 1;
+    return 1;
+#else
     u8 *inst;
     Seq *c;
 
@@ -824,6 +943,7 @@ static s32 landOpCameo(s16 op, u8 **pp) {
     c->insts[c->count] = (CameoInst *)inst;
     c->count = c->count + 1;
     return 1;
+#endif
 }
 
 extern void ambSndAddAt(s32 arg0, s32 arg1, Vec3f *arg2, s16 arg3, s16 arg4, s16 arg5, s16 arg6, s16 arg7,
@@ -1089,8 +1209,15 @@ static s32 landOpScenery(s16 op, u8 **pp) {
         landReadS16(&bd->unk66, pp);
         landReadS16(&bd->scaleX, pp);
         landReadS16(&bd->scaleY, pp);
+#ifdef GLOVER_PORT
+        memcpy(&bd->unk5C, *pp, 2);
+        *pp += 2;
+        memcpy(&bd->unk5E, *pp, 2);
+        *pp += 2;
+#else
         landRead(&bd->unk5C, pp, 2);
         landRead(&bd->unk5E, pp, 2);
+#endif
         landReadS16(&bd->scroll, pp);
         landReadS16(&bd->unk64, pp);
         landReadS16(&shorts[0], pp);
@@ -1225,8 +1352,12 @@ static s32 landOpPuzzle(s16 op, u8 **pp) {
                     landReadS16s(gLandAction->args.w, pp, 5);
                     break;
                 case LAND_ACTION_BASE + ACTION_BACKDROP:
+#ifdef GLOVER_PORT
+                    landRead(&gLandAction->cam->unk00, pp, 4);
+#else
                     memcpy(&gLandAction->cam->unk00, *pp, 4);
                     *pp += 4;
+#endif
                     break;
                 case LAND_ACTION_BASE + ACTION_SOUND:
                     landReadS16s(shorts, pp, 8);
@@ -1279,7 +1410,12 @@ static s32 landOpPuzzle(s16 op, u8 **pp) {
  * landRead in line, which is what the ROM's case LAND_OP_PICKUP needs
  * (notes/matching/landload.md). */
 
+#ifdef GLOVER_PORT
+/* Splat's gGaribGpCount is gGaribGpList.count. */
+#define gGaribGpCount gGaribGpList.count
+#else
 extern s32 gGaribGpCount;
+#endif
 
 static s32 landOpGarib(s16 op, u8 **pp) {
     /* Declaration order IS the frame: BLK slots are assigned in declaration
@@ -1733,10 +1869,15 @@ static s32 landOpPlatAttach(s16 op, u8 **pp, Plat *plat) {
         return 1;
     }
     if (op == LAND_OP_BUZZER_SPAN) {
+#ifdef GLOVER_PORT
+        landRead(&gLandBuzzer->unk34[gLandBuzzer->unk32], pp, 2);
+        landRead(&gLandBuzzer->unk40[gLandBuzzer->unk32], pp, 2);
+#else
         memcpy((s16 *)(gLandBuzzer->unk32 * 2 + (s32)gLandBuzzer + 0x34), *pp, 2);
         *pp += 2;
         memcpy((s16 *)(gLandBuzzer->unk32 * 2 + (s32)gLandBuzzer + 0x40), *pp, 2);
         *pp += 2;
+#endif
         if (gLandBuzzer->unk32 == 0) {
             if (gLandBuzzer->unk40[0] == -1) {
                 gLandBuzzer->unk31 = 1;
@@ -1787,8 +1928,18 @@ static s32 landOpPlatAttach(s16 op, u8 **pp, Plat *plat) {
             memZero(plat->spin, sizeof(PlatSpin));
         }
         plat->spin->damping = 1.0f;
+#ifdef GLOVER_PORT
+        {
+            u16 half;
+            u32 bits;
+            landRead(&half, pp, 2);
+            bits = (u32)half << 16;
+            memcpy(&plat->cat->launchDelay, &bits, 4);
+        }
+#else
         memcpy(&plat->cat->launchDelay, *pp, 2);
         *pp += 2;
+#endif
         landReadVec3f(&plat->cat->seat, pp);
         landReadF32(&plat->cat->throwSpeed, pp);
         landReadF32(&plat->cat->throwLift, pp);
@@ -2136,8 +2287,12 @@ static s32 landOpPlatSpin(s16 op, u8 **pp, Plat *plat) {
         }
         landReadU16(&shorts[0], pp);
         plat->spin->axes.b[(s16)shorts[0]] = 1;
+#ifdef GLOVER_PORT
+        landRead(&(&plat->spin->angle.x)[(s16)shorts[0]], pp, 4);
+#else
         memcpy((f32 *)((s16)shorts[0] * 4 + (s32)plat->spin + 0x38), *pp, 4);
         *pp += 4;
+#endif
         plat->spin->unk30 = (&plat->spin->angle.x)[(s16)shorts[0]];
         landReadF32(&plat->spin->speed, pp);
         plat->spin->damping = 1.0f;
@@ -2239,8 +2394,12 @@ static s32 landOpPlatSpin(s16 op, u8 **pp, Plat *plat) {
         }
         landReadU16(&shorts[0], pp);
         plat->spin->axes.b[(s16)shorts[0]] = 1;
+#ifdef GLOVER_PORT
+        landRead(&(&plat->spin->angle.x)[(s16)shorts[0]], pp, 4);
+#else
         memcpy((f32 *)((s16)shorts[0] * 4 + (s32)plat->spin + 0x38), *pp, 4);
         *pp += 4;
+#endif
         plat->spin->unk30 = (&plat->spin->angle.x)[(s16)shorts[0]];
         landReadF32(&plat->spin->spring, pp);
         plat->spin->damping = 1.0f;
@@ -2264,7 +2423,13 @@ static s32 landOpPlatSpin(s16 op, u8 **pp, Plat *plat) {
         root.x = 0.0f;
         root.y = -plat->halfExt.y;
         root.z = 0.0f;
+#ifdef GLOVER_PORT
+        /* The ROM reads byte 1 of the native big-endian shorts[0] word: the
+         * low byte of the axis value. */
+        vec3RotateAxis(&root, &root, plat->spin->unk30, (s8)(u8)(shorts[0] & 0xFF));
+#else
         vec3RotateAxis(&root, &root, plat->spin->unk30, ((s8 *)shorts)[1]);
+#endif
         tip = root;
         tip.x = tip.x * 0.82;
         tip.y = tip.y * 0.82;
@@ -2280,7 +2445,11 @@ static s32 landOpPlatSpin(s16 op, u8 **pp, Plat *plat) {
             plat->blur->unk578 = floats[0];
             blurAdd(plat->blur);
             blurStart(plat->blur, &root, &tip, 0xFF, 0, 0x14, 0x14);
+#ifdef GLOVER_PORT
+            ((BlurTrail *)plat->blur)->idleFrames = 0xFF;
+#else
             plat->blur->idleFrames = 0xFF;
+#endif
         }
         return 1;
     }
@@ -2455,11 +2624,21 @@ static s32 landOpPlatProps(s16 op, u8 **pp, Plat *plat) {
             plat->flags |= PLAT_FLAG_QUIET_DESTROY;
         }
         landReadS32(&plat->dest->pieces, pp);
+#ifdef GLOVER_PORT
+        {
+            s32 modelKey;
+            landReadS32(&modelKey, pp);
+            memcpy(gLandModelName, *pp, 8);
+            *pp += 8;
+            objFind(&plat->dest->model, modelKey, gLandModelName, 1);
+        }
+#else
         memcpy(&plat->dest->model, *pp, 4);
         *pp += 4;
         memcpy(gLandModelName, *pp, 8);
         *pp += 8;
         objFind(&plat->dest->model, (s32)plat->dest->model, (u8 *)&gLandRestCount + 8, 1);
+#endif
         return 1;
     }
     if (op == LAND_OP_DEST_SOUND) {

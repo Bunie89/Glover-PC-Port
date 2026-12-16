@@ -28,6 +28,16 @@ typedef union {
     f64 d;
 } du;
 
+/* The trig tables spell doubles as (hi, lo) 32-bit words in N64 byte order.
+ * The host is little-endian, so the union's two u32 words meet in the
+ * opposite memory order; swap the initializer pair on the port.  Only .d is
+ * read, so the member names remain documentation. */
+#ifdef GLOVER_PORT
+#define DU_INIT(hi, lo) { (lo), (hi) }
+#else
+#define DU_INIT(hi, lo) { (hi), (lo) }
+#endif
+
 typedef union {
     u32 i;
     f32 f;

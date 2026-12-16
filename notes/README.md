@@ -18,7 +18,8 @@ it is in `history/` (its README indexes it).
 | `subsystems/*.md` | per-subsystem evidence behind the names (flags, states, event bytes, layouts); cited by `include/` and `docs/` |
 | `FILES.md` | old `code_XXXXXXXX` name -> today's file, with the evidence for each name (generated from `tools/refactor/files.tsv`) |
 | `MAGIC.md`, `magic/` | the magic-number worklist; `magic/` is `tools/magic.py`'s output |
-| `PORT.md`, `port/` | the inventory for a native PC port (parked, owner 2026-12-11); `port/` is `tools/portscan.py`'s output |
+| `PORT.md`, `port/` | inventory for the native PC port; `port/` is `tools/portscan.py`'s output |
+| `PC_PORT_PLAN.md` | native x64 PC port plan and status (2026-12-16), including the five-page Enhancements menu (display/camera/controls/audio/system), live rebinding, widescreen corner HUD, MSAA/CRT and save recovery; see [launch instructions](../port/README.md), [display-rate interpolation](../port/README.md#display-rate-interpolation) and [enhancements](../port/README.md#enhancements-menu) |
 | `LIBRARIES.md` | the libraries as separate builds: the evidence for the grouping, layout, member names |
 | `SDK_REFERENCES.md` | the public SDK decompilations: how they may be used (an oracle, never copied) and what they say about Glover's SDK version |
 | `MICROCODE.md` | the four RSP programs, built from armips source (`lib/ucode/`) |

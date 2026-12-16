@@ -48,6 +48,10 @@
 #include "text.h"
 #include "wind.h"
 #include "worldobj.h"
+#ifdef GLOVER_PORT
+#include "port_gfx.h"
+#include <string.h>
+#endif
 
 /* This object's .data, in the ROM's order. Pieces nothing references are
  * marked UNKNOWN; each is the smallest declaration that keeps the next
@@ -163,7 +167,12 @@ extern u8      gDrawPass3;
 extern u8      gVtxBufs[];
 extern u8     *gVtxHead;
 extern Gfx    *gDisplayListHead;
+#ifdef GLOVER_PORT
+/* Splat's D_80289310 is SprList.count at gSprs + 0x38. */
+#define D_80289310 gSprs.count
+#else
 extern s32     D_80289310;
+#endif
 extern Vec3fG  gDrawScale;
 extern Mtx    *gDrawStatMtx;
 extern u8      gDrawUseStatMtx;
@@ -933,6 +942,58 @@ static void mdlDrawNode(MdlNode *m, f32 t, s16 c, s16 d) {
         gDPSetPrimColor(gDisplayListHead++, 0, 0, 0xFF, 0xFF, 0xFF, m->alpha);
     }
 
+#ifdef GLOVER_PORT
+    {
+        f32 modelRow[4][4];
+
+        if (sDrawNoStatMtx == 1 || gDrawUseStatMtx == 0) {
+            mtxStackCopyTop();
+            memcpy(modelRow, gMtxStack.cur.m, sizeof(modelRow));
+            if (sDrawNoStatMtx == 1 && gDrawStatMtx != NULL) {
+                guMtxF2L(gMtxStack.cur.m, gDrawStatMtx);
+            }
+            gFrameMtxCount++;
+        } else {
+            portGfxDecodeMtx(gDrawStatMtx, modelRow);
+            gFrameMtxCount++;
+        }
+        gMtxLoadDepth++;
+        if (portGfxReady()) {
+            f32 alphaScale = gDrawPass3 != 0
+                                 ? (f32)m->alpha / 255.0f
+                                 : (f32)(gDrawAlpha & 0xFF) / 255.0f;
+            int translucent = (m->flags.h.h32 & MDL_FLAG_TRANSLUCENT) != 0 ||
+                              gDrawPass3 != 0;
+            int cutout = gRenderTexEdge != 0;
+            int alphaMode = 0;
+
+            /* Reproduce the game's per-pass RDP alpha semantics: the
+             * translucent pass takes its alpha from the primitive alpha
+             * (gDrawAlpha), the third pass multiplies texel alpha by the
+             * node alpha, and TEX_EDGE (MDL_FLAG_TOGGLE4) discards texels
+             * below half alpha. */
+            if (gDrawPass3 != 0) {
+                alphaMode = PORT_GFX_ALPHA_TEX | PORT_GFX_PASS3_COLOR;
+            } else if ((m->flags.h.h32 & MDL_FLAG_TRANSLUCENT) != 0) {
+                alphaMode = cutout ? (PORT_GFX_ALPHA_TEX | PORT_GFX_ALPHA_CUTOUT)
+                                   : 0;
+            } else if (cutout) {
+                alphaMode = PORT_GFX_ALPHA_CUTOUT;
+            }
+            portGfxMotionKey(gDrawActor, m);
+            if (m->dl != NULL) {
+                portGfxDrawAssetNode(m, (const f32 (*)[4])modelRow,
+                                     alphaScale, translucent, alphaMode);
+            } else if (m->mesh != NULL && m->mesh->count != 0) {
+                int useColours2 = (m->flags.h.h32 & MDL_FLAG_COLOUR2) != 0;
+                portGfxDrawMeshNode(m, (const f32 (*)[4])modelRow,
+                                     useColours2, alphaScale, translucent,
+                                     alphaMode);
+            }
+            portGfxMotionKey(NULL, NULL);
+        }
+    }
+#else
     if (sDrawNoStatMtx == 1 || gDrawUseStatMtx == 0) {
         mtxStackCopyTop();
         guMtxF2L(gMtxStack.cur.m, (Mtx *)(gGfxFrame + 0x80) + gFrameMtxCount);
@@ -968,6 +1029,7 @@ static void mdlDrawNode(MdlNode *m, f32 t, s16 c, s16 d) {
             meshDraw(m);
         }
     }
+#endif /* !GLOVER_PORT */
 
     if (m->nSub > 0) {
         for (k = 0; k < m->nSub; k++) {

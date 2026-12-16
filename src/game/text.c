@@ -38,6 +38,10 @@
 #include "text.h"
 #include "wind.h"
 #include "PR/gbi.h"
+#ifdef GLOVER_PORT
+#include "port_gfx.h"
+#include "collect.h"
+#endif
 
 /* A font: its character map, the SDK Bitmap of each glyph (width at +0,
  * texels at buf), the texture's base (unk08) and record (unkC), and the
@@ -45,7 +49,11 @@
 typedef struct FontInfo {
     u8 *chars;            /* 0x00 */
     Bitmap *glyphs;       /* 0x04 */
+#ifdef GLOVER_PORT
+    u8 *unk08;            /* 0x08: native pointer to the texture's base */
+#else
     s32 unk08;            /* 0x08: the texture's unk1C, its base */
+#endif
     Texture *unkC;            /* 0x0C: the texture record */
     union {                              /* 0x10 */
         s32 spacing;                     /*   read as a whole word */
@@ -67,8 +75,18 @@ extern Gfx *gDisplayListHead;
 
 extern Texture *gFontHelpPic;
 
+#ifdef GLOVER_PORT
+/* Splat labels at gScreenSprDl1/0 + 0xC0 bytes; the port keeps the same
+ * command offset with 16-byte Gfx records and the same command-count budget
+ * in textEmit's byte-based bound below. */
+#define D_80284F58 ((u8 *)gScreenSprDl1 + (0xC0 / 8) * sizeof(Gfx))
+#define D_80289458 ((u8 *)gScreenSprDl0 + (0xC0 / 8) * sizeof(Gfx))
+#define TEXT_EMIT_BOUND_BYTES(v) ((v) * (s32)(sizeof(Gfx) / 8))
+#else
 extern u8  D_80284F58[];
 extern u8  D_80289458[];
+#define TEXT_EMIT_BOUND_BYTES(v) (v)
+#endif
 static void textLayout(Sprite *ctx, u8 *text, FontInfo *info, s32 a, s32 b);
 extern TextEntry *gTextLastEntry;
 static void textEmit(Gfx **gfxp, u8 *text, FontInfo *info);
@@ -296,7 +314,11 @@ static u8 sTextR = 0xFF;
 static u8 sTextG = 0xFF;
 static u8 sTextB = 0xFF;
 static u8 sTextA = 0xFF;
+#ifdef GLOVER_PORT
+static f32 sTextX = 0; /* fractional HUD anchors at non-integral aspects */
+#else
 static s32 sTextX = 0;
+#endif
 static s32 sTextY = 0;
 static s32 sTextCols = 0x28;
 static s32 sTextRows = 1;
@@ -498,6 +520,13 @@ void textQueueDraw(void) {
     for (p = (TextEntry *)gTextQueue; p != (TextEntry *)&gTextQueue; p = p->next) {
         if (p->state != TEXT_STATE_DRAWN) {
             textSetPos(p->x - 1, p->y - 1);
+#ifdef GLOVER_PORT
+            if (gGameState[0].mode == GAME_MODE_LEVEL) {
+                if (p == gHudMeters[0].text) sTextX -= portGfxEdgeOffset();
+                if (p == gHudMeters[1].text || p == gHudMeters[3].text)
+                    sTextX += portGfxEdgeOffset();
+            }
+#endif
             textSetColor(p->r, p->g, p->b, p->a);
             textSetScale(p->scaleX, p->scaleY);
             textEmit(&gDisplayListHead, p->text, p->font);
@@ -508,6 +537,8 @@ void textQueueDraw(void) {
     }
     textFinish(&gDisplayListHead);
 }
+
+
 
 /* Lay out a string into the glyph buffer, cols x rows.
  *
@@ -586,7 +617,9 @@ static void textReset(Gfx **dlp) {
     Gfx *dl;
 
     dl = *dlp;
+#ifndef GLOVER_PORT
     spInit(&dl);
+#endif
     gTextSprite.rsp_dl_next = gTextSprite.rsp_dl;
     *dlp = dl;
     sTextR = 0xFF;
@@ -605,8 +638,10 @@ static void textReset(Gfx **dlp) {
  * (8 bytes) back, as screenSprDraw does with the same cursor. */
 static void textFinish(Gfx **dlp) {
     Gfx *p = *dlp;
+#ifndef GLOVER_PORT
     spFinish(&p);
     *dlp = p - 1;
+#endif
 }
 
 static void textSetGrid(s32 cols, s32 rows) {
@@ -660,9 +695,9 @@ static void textEmit(Gfx **gfxp, u8 *text, FontInfo *info) {
 
     sTextLen = strlen(text);
     if (gFrameIndex != 0) {
-        if (D_80284F58 + (0xB4 - sTextLen) * 0x60 < (u8 *)gScreenSprs.dlNext) return;
+        if (D_80284F58 + TEXT_EMIT_BOUND_BYTES((0xB4 - sTextLen) * 0x60) < (u8 *)gScreenSprs.dlNext) return;
     } else {
-        if (D_80289458 + (0xB4 - sTextLen) * 0x60 < (u8 *)gScreenSprs.dlNext) return;
+        if (D_80289458 + TEXT_EMIT_BOUND_BYTES((0xB4 - sTextLen) * 0x60) < (u8 *)gScreenSprs.dlNext) return;
     }
 
     gfx = *gfxp;
@@ -673,6 +708,64 @@ static void textEmit(Gfx **gfxp, u8 *text, FontInfo *info) {
     textLayout(ctx, text, info, sTextCols, sTextRows);
     ctx->expx = info->u10.h.unk12;
     ctx->rsp_dl_next = gScreenSprs.dlNext;
+#ifdef GLOVER_PORT
+    if (portGfxReady()) {
+        Texture *fontTex = info->unkC;
+        f32 sx = (f32)sTextScaleX;
+        f32 sy = (f32)sTextScaleY;
+        s32 gx = 0;
+        s32 gy = 0;
+        s32 ex = 0;
+        s32 ey = 0;
+        s32 i;
+
+        for (i = 0; i < ctx->nbitmaps; i++) {
+            Bitmap *b = &ctx->bitmap[i];
+            s32 actualH;
+
+            if (b->width <= 0) {
+                break;
+            }
+            if (gx + b->width > ctx->width) {
+                gx = 0;
+                ex = 0;
+                ey += ctx->expy;
+                gy += ctx->bmheight;
+            }
+            actualH = b->actualHeight != 0 ? b->actualHeight : ctx->bmheight;
+            if (b->buf != NULL && fontTex != NULL && fontTex->pixels != NULL) {
+                s32 texelOffset = (s32)((u8 *)b->buf - fontTex->pixels) / 2;
+                s32 texRow = texelOffset / (b->width_img != 0 ? b->width_img : 64);
+                f32 u0 = (f32)(b->s) / (f32)fontTex->width;
+                f32 v0 = (f32)(texRow + b->t) / (f32)fontTex->height;
+                f32 u1 = (f32)(b->s + b->width) / (f32)fontTex->width;
+                f32 v1 = (f32)(texRow + b->t + actualH) / (f32)fontTex->height;
+
+                /* Half-texel inset: the sub-rect edges lie exactly on
+                 * atlas cell borders, where bilinear filtering would
+                 * blend in the neighbouring glyph row/column (visible
+                 * as a faint bleed line above the glyph tops).  Insetting
+                 * by half a texel samples the edge texels' centres. */
+                u0 += 0.5f / (f32)fontTex->width;
+                u1 -= 0.5f / (f32)fontTex->width;
+                v0 += 0.5f / (f32)fontTex->height;
+                v1 -= 0.5f / (f32)fontTex->height;
+
+                portGfxDrawTextureRect(fontTex,
+                                       (f32)sTextX + (f32)gx * sx + (f32)ex,
+                                       (f32)sTextY + (f32)gy * sy + (f32)ey,
+                                       (f32)b->width * sx,
+                                       (f32)actualH * sy,
+                                       u0, v0, u1, v1,
+                                       sTextR, sTextG, sTextB, sTextA, 1);
+            }
+            gx += b->width;
+            ex += ctx->expx;
+        }
+        ctx->expx = 0;
+        return;
+    }
+#endif
     spMove(ctx, sTextX, sTextY);
     spColor(ctx, sTextR, sTextG, sTextB, sTextA);
     spScale(ctx, (f32)sTextScaleX, (f32)sTextScaleY);

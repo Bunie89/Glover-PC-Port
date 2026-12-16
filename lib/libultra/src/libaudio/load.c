@@ -74,6 +74,15 @@
 #define ADPCMFBYTES      9
 #define LFSAMPLES        4
 
+#ifdef GLOVER_PORT
+/* Host sample addresses are native ptrdiff-sized integers. */
+typedef uintptr_t LoadAddr;
+#define LOAD_ADDR(x) ((uintptr_t)(x))
+#else
+typedef s32 LoadAddr;
+#define LOAD_ADDR(x) (s32)(x)
+#endif
+
 /* One line, and it must stay one line: asm_processor takes the first top-level
  * line that looks like a declarator for the definition and only recognises a
  * prototype by the semicolon ending that same line. */
@@ -144,7 +153,7 @@ Acmd *alAdpcmPull(void *filter, s16 *outp, s32 outCount, s32 sampleOffset, Acmd 
 
         /* Rewind the read state to the loop point. */
         f->lastsam = f->loop.start & 0xf;
-        f->memin = (s32)f->table->base +
+        f->memin = LOAD_ADDR(f->table->base) +
                    ADPCMFBYTES * ((s32)(f->loop.start >> LFSAMPLES) + 1);
         f->sample = f->loop.start;
 
@@ -184,7 +193,7 @@ Acmd *alAdpcmPull(void *filter, s16 *outp, s32 outCount, s32 sampleOffset, Acmd 
     nSam = nframes << LFSAMPLES;
 
     /* Bytes this frame would read past the end of the bitstream. */
-    overFlow = f->memin + nbytes - ((s32)f->table->base + f->table->len);
+    overFlow = f->memin + nbytes - (LOAD_ADDR(f->table->base) + f->table->len);
     if (overFlow < 0)
         overFlow = 0;
     nOver = (overFlow / ADPCMFBYTES) << LFSAMPLES;
@@ -233,7 +242,7 @@ Acmd *alRaw16Pull(void *filter, s16 *outp, s32 outCount, s32 sampleOffset, Acmd 
 {
     Acmd *ptr = p;
     s32   nbytes;
-    s32   dramLoc;
+    LoadAddr dramLoc;
     s32   dramAlign;
     s32   dmemAlign;
     s32   overFlow;
@@ -263,7 +272,7 @@ Acmd *alRaw16Pull(void *filter, s16 *outp, s32 outCount, s32 sampleOffset, Acmd 
 
         *outp += dramAlign;
 
-        f->memin = (s32)f->table->base + (f->loop.start << 1);
+        f->memin = LOAD_ADDR(f->table->base) + (f->loop.start << 1);
         f->sample = f->loop.start;
         op = *outp;
 
@@ -304,7 +313,7 @@ Acmd *alRaw16Pull(void *filter, s16 *outp, s32 outCount, s32 sampleOffset, Acmd 
     /* The unlooped path. overFlow is how far past the end of the wave this
      * frame would read. */
     nbytes = outCount << 1;
-    overFlow = f->memin + nbytes - ((s32)f->table->base + f->table->len);
+    overFlow = f->memin + nbytes - (LOAD_ADDR(f->table->base) + f->table->len);
     if (overFlow < 0)
         overFlow = 0;
     if (overFlow > nbytes)
@@ -355,7 +364,7 @@ s32 alLoadParam(void *filter, s32 paramID, void *param)
     switch (paramID) {
         case AL_FILTER_SET_WAVETABLE:
             a->table = (ALWaveTable *)param;
-            a->memin = (s32)a->table->base;
+            a->memin = LOAD_ADDR(a->table->base);
             a->sample = 0;
             switch (a->table->type) {
                 case AL_ADPCM_WAVE:
@@ -404,7 +413,7 @@ s32 alLoadParam(void *filter, s32 paramID, void *param)
             /* table starts out null, so it has to be checked before the loop
              * info is read back out of it. */
             if (a->table) {
-                a->memin = (s32)a->table->base;
+                a->memin = LOAD_ADDR(a->table->base);
                 if (a->table->type == AL_ADPCM_WAVE) {
                     if (a->table->waveInfo.adpcmWave.loop)
                         a->loop.count =
@@ -429,7 +438,7 @@ static Acmd *_decodeChunk(Acmd *ptr, ALLoadFilter *f, s32 tsam, s32 nbytes,
                           s16 outp, s16 inp, u32 flags)
 {
     s32 dramAlign;
-    s32 dramLoc;
+    LoadAddr dramLoc;
 
     if (nbytes > 0) {
         dramLoc = (*f->dma)(f->memin, nbytes, f->dmaState);

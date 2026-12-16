@@ -129,6 +129,9 @@ typedef struct Ctx {
 extern f32 sqrtf(f32);
 extern f32 sinf(f32);
 extern f32 cosf(f32);
+#ifdef GLOVER_PORT
+extern int sprintf(char *dst, const char *fmt, ...);
+#endif
 
 /* Forward declarations for functions defined in this file,
  * generated from the definitions so they cannot drift. */

@@ -151,7 +151,11 @@ void puzzleListInit(void) {
 #ident "$Revision: 1.49 $"
 
 Puzzle *puzzleNew(void) {
+#ifdef GLOVER_PORT
+    Puzzle *n = jalloc(sizeof(Puzzle), 1, "Puzzle");
+#else
     Puzzle *n = jalloc(0x50, 1, "Puzzle");
+#endif
 
     puzzleAdd(n);
     n->conds.count = 0;

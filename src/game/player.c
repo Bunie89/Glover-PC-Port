@@ -199,7 +199,7 @@ static f32 sFootprintBlastScale = 10.0f;
  * gTakeBallTarget is global: a static's alignment would put it at 0x802901EC
  * (notes/BSS_ALIGNMENT.md). */
 Quat gLocateOrient;
-s32 *gShinTexWords[2];
+TexWord *gShinTexWords[2];
 Texture *gGloveTex[2];
 Vec3f gTakeBallFollow;
 f32 gPlayerDamping;
@@ -212,7 +212,7 @@ Vec3f gPlayerEdgePoint;
 Bullet *gTongue;
 Vec3f gSavedSpherePos[8];
 Vec3f gSavedSphereOffset[8];
-s32 *gShinPalWords[2];
+TexWord *gShinPalWords[2];
 Actor gPlayerActor;
 
 /* ---- records and declarations this file uses ----
@@ -242,9 +242,18 @@ extern Camera gCamera;
 extern s16      D_801E7462;
 extern s32      gContactCount;
 extern s16      gTongueMissFrames;
+#ifdef GLOVER_PORT
+/* Splat names for gHudMeters[2].value and gHudLivesSpr.x/.y. */
+#define D_80284DF0 gHudMeters[2].value
+#define D_8028F714 gHudLivesSpr.x
+#define D_8028F718 gHudLivesSpr.y
+extern SprList   gSprs;
+extern ScreenSpr gHudLivesSpr;
+#else
 extern s32      D_80284DF0;
 extern f32      D_8028F714;
 extern f32      D_8028F718;
+#endif
 extern Vec3f     gTonguePath[];
 
 void playerOrientFromNode(void *o, f32 t, s16 lo, s16 hi, f32 dt);

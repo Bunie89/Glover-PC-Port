@@ -209,6 +209,43 @@ struct ListB {
  * screenSprBuild and to the inlined screenSprLink through an (ScreenSpr *) cast, so
  * a slot is simultaneously a draw-list node and the 0x1C bytes of debris state
  * at unk74..unk8F. */
+#ifdef GLOVER_PORT
+/* On LP64 ScreenSpr's pointer members are wider, so the debris record embeds
+ * the same native prefix through an anonymous union: casts between
+ * ScreenDebris * and ScreenSpr * (screenSprBuild/Link/Unlink/Draw) then see
+ * identical offsets for every shared field. */
+struct ScreenDebris {
+    union {
+        ScreenSpr spr;
+        struct {
+            struct ScreenDebris *next;
+            struct ScreenDebris *prev;
+            Texture *pic;
+            f32 x;      /* screen x / y */
+            f32 y;
+            s16 depth;
+            s16 unk16;
+            s32 scaleX;
+            s32 scaleY;
+            u8  unk20[3];
+            u8  a;
+        };
+    };
+    f32 velX;      /* per-frame x / y velocity */
+    f32 velY;
+    u8  pad7C[4];
+    s16 alpha;
+    s16 alphaTarget;
+    s16 scale;
+    s16 scaleTarget;
+    s16 inUse;      /* in use */
+    s16 life;      /* frames to live */
+    u8  age;
+    u8  flags;      /* behaviour flags */
+    u8  fadeDelay;
+    u8  phase;
+};
+#else
 struct ScreenDebris {
     /* 0x00 */ struct ScreenDebris *next;
     /* 0x04 */ struct ScreenDebris *prev;
@@ -238,6 +275,7 @@ struct ScreenDebris {
     /* 0x8E */ u8  fadeDelay;
     /* 0x8F */ u8  phase;
 }; /* 0x90 */
+#endif
 
 /* One animated HUD readout (hudDrawStatus, screen.c): a displayed
  * value (unk00) that eases halfway toward its target (unk04) every frame, a
@@ -278,9 +316,17 @@ struct Slide {
  * 0x10/0x12); screen.c only passes its address. Not a model node's
  * sprite entry (MdlSpr), which nme.c had called Prim: the byte
  * stores at +0x0E/+0x0F are not that record's s16. */
+#ifdef GLOVER_PORT
+struct Prim {
+    /* Native SDK sprite record: pointer-sized SourceImagePointer and
+     * TlutPointer members. */
+    uSprite s;
+};
+#else
 struct Prim {
     /* 0x00 */ u8    pad00[0x18];
 }; /* 0x18 */
+#endif
 
 /* A screen primitive, 0x70 bytes: two links, a parent it may be placed
  * relative to, a position, two Prim records and a picture (a backdrop

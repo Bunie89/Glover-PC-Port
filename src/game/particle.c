@@ -207,7 +207,11 @@ void pclInit(void) {
             total += n;
         }
     }
+#ifdef GLOVER_PORT
+    gPclTex[0].frames = jalloc(total * (s32)sizeof(Texture *), 0, "SFL_Tex");
+#else
     gPclTex[0].frames = jalloc(total * 4, 0, "SFL_Tex");
+#endif
     for (i = 0; i < PCL_TEX_COUNT; i++) {
         if (i != 0) {
             gPclTex[i].frames = gPclTex[i - 1].frames + gPclTex[i - 1].count;

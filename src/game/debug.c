@@ -69,7 +69,12 @@ static Plat *sDebugWarpPlat = NULL;
 static s32 sBlurBias = 2;
 static s32 sScreenShotCount = 0;
 
+#ifdef GLOVER_PORT
+/* gActBehFlags is gActBeh + 0x44. */
+#define gActBehFlags ((Slot *)((u8 *)gActBeh + 0x44))
+#else
 extern Slot gActBehFlags[];
+#endif
 extern char D_802846F8[];
 extern Level gLevels[];
 

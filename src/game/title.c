@@ -57,7 +57,13 @@ extern u8       gFramebuffer0[];
 extern u8       gFramebuffer1[];
 static s32      sTitleBannerXOff;
 static u8       sDemoIndex;
+#ifdef GLOVER_PORT
+/* Splat's D_801F1CD4 is &gPclTex[27]. */
+extern Unk801F1B24 gPclTex[];
+#define D_801F1CD4 ((u8 *)&gPclTex[27])
+#else
 extern u8       D_801F1CD4[0x10];
+#endif
 
 /* State.cur on the title screen: the rows of sMenuStates[MENU_TITLE]
  * (menu.c), by the screen each leads to and the label titleUpdate prints

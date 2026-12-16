@@ -131,7 +131,12 @@ typedef struct BallKind {
     /* 0x08 */ u8  pad08[0x48];
 } BallKind; /* 0x50 */
 
+#ifdef GLOVER_PORT
+/* gActBehFlags is gActBeh + 0x44. */
+#define gActBehFlags ((BallKind *)((u8 *)gActBeh + 0x44))
+#else
 extern BallKind gActBehFlags[];
+#endif
 /* gCheatsOn, the switches that are on (bit n for record n), is u32 for
  * this file's sake; include/debug.h has the evidence. */
 

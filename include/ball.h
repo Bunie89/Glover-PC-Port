@@ -112,10 +112,10 @@ extern s16 gBallKindPowerUp[];
 /* The ball's hold height, now and where it is heading (ball.c). */
 extern f32 gBallHoldOffset;
 extern f32 gBallHoldTarget;
-extern s32 *gGballTexWord;
+extern TexWord *gGballTexWord;
 extern struct ActSkel *gBoulderBitModel;
 extern Texture *gBallTextures[];
-extern s32 *gCballTexWord;
+extern TexWord *gCballTexWord;
 extern struct ActSkel *gSnowBitModel;
 
 /* The object at 0x8029F468; see BallState in include/ball.h for its layout
@@ -123,10 +123,10 @@ extern struct ActSkel *gSnowBitModel;
 extern BallState gBallState;
 
 extern struct ActSkel *gBallSpareModel;
-extern s32 *gGblBtPalWord;
+extern TexWord *gGblBtPalWord;
 extern Actor gBallHitMarks[];
-extern s32 *gGblBtTexWord;
-extern s32 *gGballPalWord;
+extern TexWord *gGblBtTexWord;
+extern TexWord *gGballPalWord;
 extern struct ActSkel *gFragModel;
 
 /* An actor record: the ball, in the same reading. BASE: ballSetKind
@@ -140,7 +140,7 @@ extern struct ActSkel *gFragModel;
  * and what ballShrink passes to actorThrowPieces. */
 extern Actor gBall;
 
-extern s32 *gCballPalWord;
+extern TexWord *gCballPalWord;
 
 /* The save slots, 0x1C bytes each, as src/game/game.c has them; this
  * file reads the byte at +0x11 of the one in use. (ball.c) */

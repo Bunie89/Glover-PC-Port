@@ -50,6 +50,9 @@
 #include "texbank.h"
 #include "text.h"
 #include "wind.h"
+#ifdef GLOVER_PORT
+#include "port_gfx.h"
+#endif
 #include "worldobj.h"
 
 /* One collision triangle, what findFloor hands back: the plane's normal
@@ -381,6 +384,40 @@ static void footprintDraw(Footprint *fp) {
     fp->vtx[3].cn[1] = 0xFF;
     fp->vtx[3].cn[2] = 0xFF;
     fp->vtx[3].cn[3] = fp->alpha;
+#ifdef GLOVER_PORT
+    if (portGfxReady()) {
+        static const int orderA[6] = { 2, 0, 1, 3, 0, 2 };
+        static const int orderB[6] = { 0, 2, 1, 2, 0, 3 };
+        PortGfxDynVertex world[4];
+        PortGfxDynVertex tris[12];
+        s32 vi, c, total = 6;
+
+        for (vi = 0; vi < 4; vi++) {
+            f32 lx = (f32)fp->vtx[vi].ob[0];
+            f32 ly = (f32)fp->vtx[vi].ob[1];
+            f32 lz = (f32)fp->vtx[vi].ob[2];
+            world[vi].x = mtx.m[0][0] * lx + mtx.m[1][0] * ly + mtx.m[2][0] * lz + mtx.m[3][0];
+            world[vi].y = mtx.m[0][1] * lx + mtx.m[1][1] * ly + mtx.m[2][1] * lz + mtx.m[3][1];
+            world[vi].z = mtx.m[0][2] * lx + mtx.m[1][2] * ly + mtx.m[2][2] * lz + mtx.m[3][2];
+            world[vi].u = (f32)fp->vtx[vi].tc[0] / 32.0f;
+            world[vi].v = (f32)fp->vtx[vi].tc[1] / 32.0f;
+            world[vi].r = fp->r;
+            world[vi].g = fp->g;
+            world[vi].b = fp->b;
+            world[vi].a = fp->alpha;
+        }
+        for (c = 0; c < 6; c++) tris[c] = world[orderA[c]];
+        if (fp->flags & FOOTPRINT_QUAD) {
+            for (c = 0; c < 6; c++) tris[6 + c] = world[orderB[c]];
+            total = 12;
+        }
+        portGfxMotionKey(fp, fp->tex);
+        portGfxDrawWorldTriangles(tris, total, fp->tex, 1.0f, 1,
+                                  gFog.enable != 0, 2);
+        portGfxMotionKey(NULL, NULL);
+        return;
+    }
+#endif
     gSPVertex(gDisplayListHead++, fp->vtx, 4, 0);
     gSP2Triangles(gDisplayListHead++, 2, 0, 1, 0, 3, 0, 2, 0);
     if (fp->flags & FOOTPRINT_QUAD) {
@@ -467,6 +504,35 @@ static void shadowDraw(Vec3f *pos, Vec3f *dir, f32 size, f32 dist, u16 alpha, Vt
     guMtxF2L(mtx.m, (Mtx *)(gGfxFrame + 0x80) + gFrameMtxCount);
     gSPMatrix(gDisplayListHead++, OS_K0_TO_PHYSICAL((Mtx *)(gGfxFrame + 0x80) + gFrameMtxCount++),
               G_MTX_MODELVIEW | G_MTX_MUL | G_MTX_PUSH);
+#ifdef GLOVER_PORT
+    if (portGfxReady()) {
+        static const int order[6] = { 2, 0, 1, 3, 0, 2 };
+        PortGfxDynVertex world[4];
+        PortGfxDynVertex tris[6];
+        s32 vi, c;
+
+        for (vi = 0; vi < 4; vi++) {
+            f32 lx = (f32)vtx[vi].v.ob[0];
+            f32 ly = (f32)vtx[vi].v.ob[1];
+            f32 lz = (f32)vtx[vi].v.ob[2];
+            world[vi].x = mtx.m[0][0] * lx + mtx.m[1][0] * ly + mtx.m[2][0] * lz + mtx.m[3][0];
+            world[vi].y = mtx.m[0][1] * lx + mtx.m[1][1] * ly + mtx.m[2][1] * lz + mtx.m[3][1];
+            world[vi].z = mtx.m[0][2] * lx + mtx.m[1][2] * ly + mtx.m[2][2] * lz + mtx.m[3][2];
+            world[vi].u = (f32)vtx[vi].v.tc[0] / 32.0f;
+            world[vi].v = (f32)vtx[vi].v.tc[1] / 32.0f;
+            world[vi].r = 0;
+            world[vi].g = 0;
+            world[vi].b = 0;
+            world[vi].a = (u8)(alpha > 255 ? 255 : alpha);
+        }
+        for (c = 0; c < 6; c++) tris[c] = world[order[c]];
+        portGfxMotionKey(pos, gTexShadow);
+        portGfxDrawWorldTriangles(tris, 6, gTexShadow, 1.0f, 1,
+                                  gFog.enable != 0, 2);
+        portGfxMotionKey(NULL, NULL);
+        return;
+    }
+#endif
     gSPVertex(gDisplayListHead++, vtx, 4, 0);
     gSP2Triangles(gDisplayListHead++, 2, 0, 1, 0, 3, 0, 2, 0);
     gSPPopMatrix(gDisplayListHead++, G_MTX_MODELVIEW);
@@ -475,6 +541,11 @@ static void shadowDraw(Vec3f *pos, Vec3f *dir, f32 size, f32 dist, u16 alpha, Vt
 /* The render state for a translucent textured surface, the texture times
  * white at `alpha` (drawScene's third pass). */
 void drawSetTranslucent(u8 alpha) {
+#ifdef GLOVER_PORT
+    if (portGfxReady()) {
+        portGfxSetRenderState(1, 1, (float)alpha / 255.0f);
+    }
+#endif
     gDPPipeSync(gDisplayListHead++);
     if (gFog.enable) {
         gDPSetRenderMode(gDisplayListHead++, G_RM_FOG_SHADE_A, G_RM_ZB_CLD_SURF2);

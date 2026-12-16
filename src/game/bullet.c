@@ -876,7 +876,11 @@ static void bulletCannonEnd(Actor *b) {
 
     sfxPlayAt(0x6A, pos, 100, 128);
     pclRing(pos, 5, 1.0f);
+#ifdef GLOVER_PORT
+    if (vec3DistSq(&gPlayerActor.pos, pos) < 1600.0f) {
+#else
     if (vec3DistSq(&D_80290300.unk00C, pos) < 1600.0f) {
+#endif
         playerDamage(2, 1);
     }
 }
@@ -915,10 +919,16 @@ static void bulletSnowballEnd(Actor *b) {
 
     if (gPlayer.ridden == b) {
         playerRelease(1);
+#ifdef GLOVER_PORT
+        gCamera.follow = &gPlayerActor.pos;
+        gCamera.lead = &gPlayerActor.vel;
+        gPlayerActor.flags = gPlayerActor.flags & ~0x4000;
+#else
         blk = &D_80290300;
         gCamera.follow = &blk->unk00C;
         gCamera.lead = &blk->unk030;
         blk->flags = blk->flags & ~0x4000;
+#endif
         playerDamage(2, 1);
     }
     actorThrowPieces(b, gSnowBitModel, 10, 1.8f);
@@ -1249,7 +1259,12 @@ static s32 bulletSpiderbombUpdate(Bullet *b) {
     return 0;
 }
 
+#ifdef GLOVER_PORT
+/* Splat's D_801F0F0C is the s16 at gBulletKinds[15] + 0x9C (the u16 life). */
+#define D_801F0F0C ((s16)gBulletKinds[15].life)
+#else
 extern s16 D_801F0F0C;
+#endif
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 
 /* BULLET_BOMB's onUpdate. The red channel `r` is a variable, shown by the ROM

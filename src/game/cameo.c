@@ -56,6 +56,10 @@
 #ident "$Revision: 1.17 $"
 #ident "$Revision: 1.49 $"
 
+#ifdef GLOVER_PORT
+/* Splat's D_801EE8E4 is gActBeh[51].accel seen as a Vec3f. */
+#define D_801EE8E4 (*(Vec3f *)((u8 *)gActBeh + 0xFF4))
+#endif
 
 /* This object's .data: one word, used by game.c and landload.c, not here.
  * Ownership is by position only (owner ruling 2026-12-09, second set;

@@ -23,6 +23,7 @@
  *
  * Matching notes and the carve's history: notes/matching/menu.md.
  */
+#include <stdio.h>
 #include "common.h"
 #include "types.h"
 #include "PR/os_system.h"
@@ -439,7 +440,11 @@ void killTitle(void) {
     textLoadFonts();
     actorFree(&gCamEye);
     actorFree(&gCamera.lookAt);
+#ifdef GLOVER_PORT
+    portHeapInit();
+#else
     jallocInit(&gHeap, 0x80400000 - (s32)&gHeap);
+#endif
     objBankLoad(OBJ_BANK_SYSTEM);
     camInit();
 }
@@ -819,6 +824,26 @@ s32 menuNavigate(MenuInput *input, State *state) {
     }
     switch (input->code) {
     case MENU_INPUT_DOWN:
+#ifdef GLOVER_PORT
+        /* Port-only skip fix: stay on the last selectable item when the
+         * remaining rows are SKIP (the Enhancements camera page greys rows
+         * out while the right-stick camera is off) instead of running into
+         * the END sentinel and stepping back onto a skipped row. */
+        {
+            s32 next = state->cur + 1;
+            if ((u32)state->cur < sMenuItemCount - 1) {
+                sfxPlay(SFX_MENU_MOVE, 100, 0x80, 0x80);
+            }
+            while (next < state->count &&
+                   state->items[next].kind == MENU_ITEM_SKIP) {
+                next++;
+            }
+            if (next < state->count) {
+                state->cur = next;
+            }
+            break;
+        }
+#else
         if ((u32)state->cur < sMenuItemCount - 1) {
             sfxPlay(SFX_MENU_MOVE, 100, 0x80, 0x80);
         }
@@ -830,7 +855,23 @@ s32 menuNavigate(MenuInput *input, State *state) {
             state->cur--;
         }
         break;
+#endif
     case MENU_INPUT_UP:
+#ifdef GLOVER_PORT
+        {
+            s32 prev = state->cur - 1;
+            if ((u32)state->cur > gFgSwingStage[4]) {
+                sfxPlay(SFX_MENU_MOVE, 100, 0x80, 0x80);
+            }
+            while (prev >= 0 && state->items[prev].kind == MENU_ITEM_SKIP) {
+                prev--;
+            }
+            if (prev >= 0) {
+                state->cur = prev;
+            }
+            break;
+        }
+#else
         if ((u32)state->cur > gFgSwingStage[4]) {
             sfxPlay(SFX_MENU_MOVE, 100, 0x80, 0x80);
         }
@@ -842,6 +883,7 @@ s32 menuNavigate(MenuInput *input, State *state) {
             state->cur--;
         }
         break;
+#endif
     case MENU_INPUT_NEXT:
         if (state->items[state->cur + 1].kind > MENU_ITEM_PLAIN) {
             if (state->items[state->cur + 1].kind < MENU_ITEM_END) {
@@ -937,10 +979,21 @@ static State sMenuStates[MENU_COUNT] = {
           { MENU_ITEM_END, 0, 0, 0, 0 },
       } },
     { { 0, optionsInit, optionsStartSway, optionsUpdate, 0, 0, optionsExit },
-      0, 4,
+      0,
+#ifdef GLOVER_PORT
+      5,
+#else
+      4,
+#endif
       {
           { MENU_ITEM_PLAIN, 116, 70, menuItemNop, MENU_NONE },
           { MENU_ITEM_PLAIN, 116, 103, menuItemNop, MENU_NONE },
+#ifdef GLOVER_PORT
+          /* x: just left of the centred "ENHANCEMENTS..." label (58..262
+           * at the selected scale 1.0), as the other rows sit left of
+           * theirs; was 92, inside the text. */
+          { MENU_ITEM_PLAIN, 39, 132, menuItemNop, MENU_ENHANCEMENTS },
+#endif
           { MENU_ITEM_PLAIN, 116, 157, menuItemNop, MENU_CREDITS },
           { MENU_ITEM_PLAIN, 107, 185, 0, MENU_RECORDS },
           { MENU_ITEM_END, 0, 0, 0, 0 },
@@ -1001,6 +1054,94 @@ static State sMenuStates[MENU_COUNT] = {
           { MENU_ITEM_PLAIN, 100, 300, 0, MENU_TITLE },
           { MENU_ITEM_END, 0, 0, 0, 0 },
       } },
+#ifdef GLOVER_PORT
+    /* Enhancements (port only): root page and its three sub-pages share
+     * the enh handlers, which branch on gMenuState.  Item x/y are where
+     * menuNavigate eases the Glover cursor (glob01.bmp): just left of
+     * each row's centred label (text left at the selected scale 0.7,
+     * minus 18, as the title/slots items sit 12-18px left of theirs)
+     * and 8px above its textPrint y (the originals use 4-12).  Values
+     * are tuned to each page's default strings; enhRow in options.c
+     * recomputes both from the drawn string every tick (slotSelUpdate
+     * does the same for its slot item), because settings values change
+     * length. */
+    { { 0, enhInit, optionsStartSway, enhUpdate, 0, 0, enhExit },
+      0, 5,
+      {
+          { MENU_ITEM_PLAIN, 104, 62, 0, MENU_ENH_DISPLAY },
+          { MENU_ITEM_PLAIN, 108, 92, 0, MENU_ENH_CAMERA },
+          { MENU_ITEM_PLAIN, 100, 122, 0, MENU_ENH_CONTROLS },
+          { MENU_ITEM_PLAIN, 112, 152, 0, MENU_ENH_AUDIO },
+          { MENU_ITEM_PLAIN, 107, 182, 0, MENU_ENH_SYSTEM },
+          { MENU_ITEM_END, 0, 0, 0, 0 },
+      } },
+    { { 0, enhInit, optionsStartSway, enhUpdate, 0, 0, enhExit },
+      0, 5,
+      {
+          { MENU_ITEM_PLAIN, 57, 62, 0, MENU_NONE },
+          { MENU_ITEM_PLAIN, 23, 92, 0, MENU_NONE },
+          { MENU_ITEM_PLAIN, 46, 122, 0, MENU_NONE },
+          { MENU_ITEM_PLAIN, 69, 152, 0, MENU_NONE },
+          { MENU_ITEM_PLAIN, 80, 182, 0, MENU_NONE },
+          { MENU_ITEM_END, 0, 0, 0, 0 },
+      } },
+    { { 0, enhInit, optionsStartSway, enhUpdate, 0, 0, enhExit },
+      0, 5,
+      {
+          { MENU_ITEM_PLAIN, 38, 62, 0, MENU_NONE },
+          { MENU_ITEM_PLAIN, 36, 92, 0, MENU_NONE },
+          { MENU_ITEM_PLAIN, 52, 122, 0, MENU_NONE },
+          { MENU_ITEM_PLAIN, 17, 152, 0, MENU_NONE },
+          { MENU_ITEM_PLAIN, 50, 182, 0, MENU_NONE },
+          { MENU_ITEM_END, 0, 0, 0, 0 },
+      } },
+    { { 0, enhInit, optionsStartSway, enhUpdate, 0, 0, enhExit },
+      0, 5,
+      {
+          { MENU_ITEM_PLAIN, 70, 62, 0, MENU_NONE },
+          { MENU_ITEM_PLAIN, 69, 92, 0, MENU_NONE },
+          { MENU_ITEM_PLAIN, 21, 122, 0, MENU_NONE },
+          { MENU_ITEM_PLAIN, 62, 152, 0, MENU_NONE },
+          { MENU_ITEM_PLAIN, 70, 182, 0, MENU_NONE },
+          { MENU_ITEM_END, 0, 0, 0, 0 },
+      } },
+    { { 0, enhInit, optionsStartSway, enhUpdate, 0, 0, enhExit },
+      0, 4,
+      {
+          { MENU_ITEM_PLAIN, 40, 62, 0, MENU_ENH_KEYBOARD },
+          { MENU_ITEM_PLAIN, 40, 92, 0, MENU_ENH_GAMEPAD },
+          { MENU_ITEM_PLAIN, 40, 122, 0, MENU_NONE },
+          { MENU_ITEM_PLAIN, 40, 152, 0, MENU_NONE },
+          { MENU_ITEM_END, 0, 0, 0, 0 },
+      } },
+    { { 0, enhInit, optionsStartSway, enhUpdate, 0, 0, enhExit },
+      0, 5,
+      {
+          { MENU_ITEM_PLAIN, 40, 62, 0, MENU_NONE },
+          { MENU_ITEM_PLAIN, 40, 92, 0, MENU_NONE },
+          { MENU_ITEM_PLAIN, 40, 122, 0, MENU_NONE },
+          { MENU_ITEM_PLAIN, 40, 152, 0, MENU_NONE },
+          { MENU_ITEM_PLAIN, 40, 182, 0, MENU_NONE },
+          { MENU_ITEM_END, 0, 0, 0, 0 },
+      } },
+    { { 0, enhInit, optionsStartSway, enhUpdate, 0, 0, enhExit },
+      0, 5,
+      {
+          { MENU_ITEM_PLAIN, 40, 62, 0, MENU_NONE },
+          { MENU_ITEM_PLAIN, 40, 92, 0, MENU_NONE },
+          { MENU_ITEM_PLAIN, 40, 122, 0, MENU_NONE },
+          { MENU_ITEM_PLAIN, 40, 152, 0, MENU_NONE },
+          { MENU_ITEM_PLAIN, 40, 182, 0, MENU_NONE },
+          { MENU_ITEM_END, 0, 0, 0, 0 },
+      } },
+    { { 0, enhInit, optionsStartSway, enhUpdate, 0, 0, enhExit },
+      0, 2,
+      {
+          { MENU_ITEM_PLAIN, 40, 62, 0, MENU_NONE },
+          { MENU_ITEM_PLAIN, 40, 92, 0, MENU_NONE },
+          { MENU_ITEM_END, 0, 0, 0, 0 },
+      } },
+#endif
 };
 
 static u32 sHighlightAlpha = 0;

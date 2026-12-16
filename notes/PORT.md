@@ -4,6 +4,10 @@
 in the matching tree as readability fixes; the (b) work and the
 architecture are not being pursued.
 
+**Execution plan:** [`PC_PORT_PLAN.md`](PC_PORT_PLAN.md) (2026-12-14) turns
+this inventory into a phased x64 port plan and supersedes the "Staged plan"
+sketch below where they differ.
+
 Inventory only. Nothing in `src/`, `include/`, `lib/` or the build changed;
 every experiment below ran in a scratch copy (`/tmp/opencode/port/tree`) and
 was reverted. The matching build stays the authority: `make verify`
@@ -627,7 +631,24 @@ and 9); libsn S (drop it).
   All game logic counts frames (`gModeFrames`; 303 lines mention a frame
   counter), so behaviour is defined per game frame. A port must run
   `levelUpdate` exactly once per game frame; rendering faster than that
-  needs interpolation, which is a separate project.
+  uses the optional `--interpolate` presentation path in `port/render/`.
+  Only the original game ticks run the stateful graphics pass.
+  When a sprite is drawn several times per tick, key interpolation by
+  visible instance. For example, `hudDrawStatus` uses three health slots
+  but only two sprite templates; each slot needs its own motion history.
+  Port presentation options (interpolation, texture/upscale filtering,
+  CRT/MSAA, unlocked-aspect widescreen with edge-anchored HUD and
+  right-aligned menu wallpaper, VSync, fullscreen mode/resolution/
+  monitor, camera FOV/auto-turn/invert/sensitivity, master volume, live
+  keyboard/gamepad rebinding, dead zone and movement sensitivity) live
+  behind Options > ENHANCEMENTS in `src/game/options.c` (port-only menu
+  states; scrolling lists, five capsules, bind-capture prompt) backed by
+  `port/runtime/settings.c` and the `[enhancements]`/`[input]` sections of
+  config.ini, which lives beside `glover.sav`; a malformed/invalid config
+  is backed up to `config.ini.bad` and defaults are used so startup and
+  saving keep working. Saves keep `glover.sav.bak` as last-known-good and
+  recover from it on corruption; `--print-paths` and crash reports expose
+  the resolved save/config/log locations. See port/README.md.
 * **Lag is behaviour.** When the RSP is slow, the frame message waits.
   `jalloc` picks the static or dynamic end of the heap by `gModeFrames != 0
   && gGfxFrameCount >= 2` (architecture.md), so which end an allocation
@@ -714,9 +735,11 @@ and 9); libsn S (drop it).
   inlining). No semantic difference on a host. The other per-object levels
   (-O0 for texbank, objbank, input, jalloc and sched; -O2 elsewhere) do not
   matter on a host either.
-* **`char` signedness.** GCC on MIPS and x86 has a signed `char`; ARM64 has
-  an unsigned one. The game spells most bytes as `u8`/`s8`, but plain
-  `char` appears in names and text: use `-fsigned-char` on ARM.
+* **`char` signedness.** IDO's `char` is unsigned (measured: every character
+  load in `string.c` is `lbu`; see `notes/SDK_REGION_MAP.md`). The game spells
+  most bytes as `u8`/`s8`, but plain `char` appears in names and text, and
+  name entry compares `sNameChars` against `0xA3`, so host builds must use
+  `-funsigned-char` (or the compiler's equivalent).
 * **Aliasing and overflow.** The code reads records through other records'
   types (the 130 view casts), and relies on wrapping arithmetic in places
   (hashes, timers): use `-fno-strict-aliasing -fwrapv`.

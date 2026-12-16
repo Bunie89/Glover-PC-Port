@@ -56,10 +56,19 @@ s32 gCarnivalShots;
 s32 gCarnivalHits;
 #include "levplat.h"
 
+#ifdef GLOVER_PORT
+/* Splat's three words are gActBeh[28..30].sphereRadius; the last is
+ * gNmes[1].actor.vel.x. */
+#define D_801EE1F8 (*(f32 *)((u8 *)gActBeh + 0x908))
+#define D_801EE248 (*(f32 *)((u8 *)gActBeh + 0x958))
+#define D_801EE298 (*(f32 *)((u8 *)gActBeh + 0x9A8))
+#define D_80299A40 (&gNmes[1].actor.vel.x)
+#else
 extern f32    D_801EE1F8;
 extern f32    D_801EE248;
 extern f32    D_801EE298;
 extern f32    D_80299A40[];
+#endif
 
 /* This object's .data: the levels' tuning words, in the ROM's order. */
 static f32 sCarnivalYawDiv = 2000.0f;

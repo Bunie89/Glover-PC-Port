@@ -13,6 +13,15 @@
 
 #include "common.h"
 
+/* One native-word pointer the object loader records for a material display
+ * list (ball / glove texture and palette swaps).  On N64 it points at an
+ * s32 address word; on the port the word holds a native u8 pointer. */
+#ifdef GLOVER_PORT
+typedef u8 *TexWord;
+#else
+typedef s32 TexWord;
+#endif
+
 typedef struct Vec3f Vec3f;
 typedef struct Box Box;
 typedef struct Quat Quat;

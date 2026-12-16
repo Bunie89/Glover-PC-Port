@@ -14,4 +14,12 @@ s32 optionsUpdate(MenuInput *input, State *state);
 s32 optionsStartSway(MenuInput *input, State *state);
 s32 optionsInit(MenuInput *input, State *state);
 
+#ifdef GLOVER_PORT
+/* The Enhancements pages (MENU_ENHANCEMENTS and below in menu.c's table):
+ * one handler set branching on gMenuState (root/display/camera/system). */
+s32 enhExit(MenuInput *input, State *state);
+s32 enhUpdate(MenuInput *input, State *state);
+s32 enhInit(MenuInput *input, State *state);
+#endif
+
 #endif /* OPTIONS_H */

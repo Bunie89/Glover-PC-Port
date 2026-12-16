@@ -86,7 +86,12 @@ static f32 sRecordsBounces = 0.0f;
 static f32 sRecordsSlide = 250.0f;
 static f32 sRecordsSlideSpeed = -53.0f;
 static s32 sRecordsStickDelay = 40;
+#ifdef GLOVER_PORT
+/* Splat's byte at gMenuFadeAlpha + 3 (the N64 big-endian alpha byte). */
+#define D_801F652B ((u8)gMenuFadeAlpha)
+#else
 extern u8          D_801F652B;
+#endif
 /* The menu cursor sprite. */
 
 extern s32 sprintf(void *buf, void *fmt, ...);

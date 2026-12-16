@@ -34,6 +34,9 @@
 #include "texbank.h"
 #include "text.h"
 #include "wind.h"
+#ifdef GLOVER_PORT
+#include "port_gfx.h"
+#endif
 
 /* This object's .bss, in definition order (notes/matching/light.md). */
 s32 D_80297C30;
@@ -196,6 +199,38 @@ void lightsEmit(Actor *a) {
     u8 dz;
 
     num = 1;
+#ifdef GLOVER_PORT
+    if (portGfxReady()) {
+        PortGfxLight lights[8];
+        int count = 0;
+
+        if (gLightBufCount >= LIGHT_BUF_SLOTS) {
+            return;
+        }
+        for (n = gLights.list.sentinel.next; n != &gLights.list.sentinel; n = n->next) {
+            if ((a->flags & 0x10000) && n->unk09 == 2) {
+                continue;
+            }
+            if (count < 8) {
+                lights[count].r = (u8)n->cur.x;
+                lights[count].g = (u8)n->cur.y;
+                lights[count].b = (u8)n->cur.z;
+                lights[count].dx = (s8)n->dir.x;
+                lights[count].dy = (s8)n->dir.y;
+                lights[count].dz = (s8)n->dir.z;
+                count++;
+            }
+            gLightBufCount++;
+            if (gLightBufCount >= LIGHT_BUF_SLOTS) {
+                break;
+            }
+        }
+        portGfxSetLights(lights, count, gLights.a.l.col[0],
+                         gLights.a.l.col[1], gLights.a.l.col[2]);
+        D_80297C30 = a->flags;
+        return;
+    }
+#endif
     if (gLightBufCount >= LIGHT_BUF_SLOTS) {
         return;
     }
@@ -547,6 +582,38 @@ static void ribbonDraw(Vec3f *pos, Vec3f *dir, u8 r, u8 g, u8 b, s16 n, s16 flag
         gVtxHead[i * 2 + 1].v.cn[2] = 0xFF;
         gVtxHead[i * 2 + 1].v.cn[3] = 0xFF;
     }
+#ifdef GLOVER_PORT
+    if (portGfxReady()) {
+        s32 pointCount = n + 1;
+        s32 vcount = pointCount * 2;
+        s32 k2;
+
+        gVtxHead += vcount;
+        portGfxMotionKey(pos, dir);
+        for (k2 = 0; k2 < n; k2++) {
+            static const int order[6] = { 0, 2, 1, 2, 3, 1 };
+            PortGfxDynVertex tris[6];
+            s32 c;
+            for (c = 0; c < 6; c++) {
+                s32 vi = k2 * 2 + order[c];
+                Vtx_t *src = &gVtxHead[-vcount + vi].v;
+                tris[c].x = (f32)src->ob[0];
+                tris[c].y = (f32)src->ob[1];
+                tris[c].z = (f32)src->ob[2];
+                tris[c].u = (f32)src->tc[0] / 32.0f;
+                tris[c].v = (f32)src->tc[1] / 32.0f;
+                tris[c].r = r;
+                tris[c].g = g;
+                tris[c].b = b;
+                tris[c].a = 0xFF;
+            }
+            portGfxDrawWorldTriangles(tris, 6, gRibbonTex, 1.0f, 1,
+                                      gFog.enable != 0, 2);
+        }
+        portGfxMotionKey(NULL, NULL);
+        return;
+    }
+#endif
     gSPVertex(gDisplayListHead++, gVtxHead, i * 2, 0);
     gVtxHead += i * 2;
     for (i = 0; i < n; i++) {
