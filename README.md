@@ -8,6 +8,11 @@ models, textures, and music from your own cartridge dump. No emulator is require
 This fork builds on **[0perand9’s matching decompilation of Glover](https://github.com/0perand9/glover-decomp)**.
 Development of the PC port is **AI-assisted**.
 
+> [!WARNING]
+> **Here be dragons!** We haven’t completed a full playthrough of the PC port yet.
+> All 48 levels have run in automated tests without graphics, but you may still
+> encounter broken puzzles, crashes, or bugs that block progress.
+
 [Build and play](#build-and-play) · [Controls](#controls) · [Port guide](port/README.md) · [Original decompilation](DECOMPILATION.md)
 
 ## What’s new on PC
@@ -19,10 +24,6 @@ Development of the PC port is **AI-assisted**.
 | **Camera** | Rotate with the right stick, adjust sensitivity and inversion, or turn off automatic rotation. Scripted shots still take over when needed. |
 | **Controls** | Rebind keyboard and gamepad inputs in-game. Adjust stick deadzones and sensitivity. |
 | **Saves** | Continue from a local save with automatic backup recovery. Settings persist alongside it in `config.ini`. |
-
-**Status:** Playable and in development. All 48 levels have been smoke-tested
-without graphics. Full playthroughs, puzzle completion, and visual accuracy
-across every level still need testing.
 
 ## Build and play
 

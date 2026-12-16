@@ -1,6 +1,9 @@
 Glover PC Port | Windows x64
 https://github.com/Bunie89/Glover-PC-Port
 
+Here be dragons! We haven't completed a full playthrough of the PC port yet.
+You may encounter broken puzzles, crashes, or bugs that block progress.
+
 1. Extract the entire ZIP into a folder. Keep SDL3.dll beside glover.exe.
 2. Put your own Glover (USA, revision 0) cartridge dump in that folder.
    Name it baserom.us.z64 (8,388,608 bytes).
