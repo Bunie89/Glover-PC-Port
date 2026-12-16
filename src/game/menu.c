@@ -23,7 +23,6 @@
  *
  * Matching notes and the carve's history: notes/matching/menu.md.
  */
-#include <stdio.h>
 #include "common.h"
 #include "types.h"
 #include "PR/os_system.h"

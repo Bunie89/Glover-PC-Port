@@ -98,9 +98,6 @@ void *gRelocNode;
 
 Vec3f gViewEye[2];
 Vec3f gViewAt[2];
-f32 gLookUpX;
-f32 gLookUpY;
-f32 gLookUpZ;
 s16 gViewport[8];
 
 /* ---- actor lists ------------------------------------------------------- */
@@ -130,16 +127,10 @@ u16 gAtanMax;
 
 Meter gHudMeters[9];
 
-/* The sprite display-list buffers keep the original command capacity
- * (0x4380/8 commands) and 0xC0-byte guard tail; native Gfx commands are
- * twice as wide, so each buffer is 0x4380/8 Gfx elements and the guard is
- * 0xC0/8 elements.  Each Limit label must sit immediately after its own
- * buffer, because screenSprDraw and textEmit compare cursor addresses against
- * those labels. */
-Gfx gScreenSprDl1[0x4380 / 8];
-u8  gScreenSprDl1Limit[0xC0 / 8 * sizeof(Gfx)];
-Gfx gScreenSprDl0[0x4380 / 8];
-u8  gScreenSprDl0Limit[0xC0 / 8 * sizeof(Gfx)];
+/* Include the guard commands in each buffer so its limit is independent
+ * of the order in which the compiler lays out globals. */
+Gfx gScreenSprDl1[PORT_SPR_DL_CAPACITY];
+Gfx gScreenSprDl0[PORT_SPR_DL_CAPACITY];
 
 SprList gSprs;
 ListB   gScreenSprs;

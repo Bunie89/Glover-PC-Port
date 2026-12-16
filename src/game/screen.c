@@ -618,6 +618,12 @@ static void screenSprDraw(ScreenSpr *obj) {
     f32 px;
     f32 py;
 
+#ifdef GLOVER_PORT
+    Gfx *base = gFrameIndex ? gScreenSprDl1 : gScreenSprDl0;
+    if (gScreenSprs.dlNext > base + PORT_SPR_DL_LIMIT) {
+        return;
+    }
+#else
     if (gFrameIndex) {
         if ((u32)gScreenSprDl1Limit < (u32)gScreenSprs.dlNext) {
             return;
@@ -627,6 +633,7 @@ static void screenSprDraw(ScreenSpr *obj) {
             return;
         }
     }
+#endif
     if (obj->scaleX == 0) {
         return;
     }

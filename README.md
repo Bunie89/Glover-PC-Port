@@ -26,6 +26,12 @@ across every level still need testing.
 
 ## Build and play
 
+**Windows x64 players:** Download `Glover-PC-Port-Windows-x64.zip` from
+the artifacts of a successful [port workflow run](https://github.com/Bunie89/Glover-PC-Port/actions/workflows/port.yml)
+while signed in to GitHub. Extract the entire ZIP, put your ROM beside
+`Play.cmd` as described below, and double-click `Play.cmd`. SDL3 is included.
+These are development builds. GitHub's **Code → Download ZIP** contains source only.
+
 ### 1. Supply your own ROM
 
 No ROM or extracted game assets are included. You can compile without a ROM.
@@ -46,7 +52,7 @@ repository and pass its path to `--rom`.
 terminal, and install the following packages:
 
 ```sh
-pacman -S --needed mingw-w64-x86_64-{gcc,cmake,ninja,python,SDL3}
+pacman -S --needed mingw-w64-x86_64-{gcc,cmake,ninja,python}
 ```
 
 **Linux:** Install GCC or Clang, CMake 3.28+, Ninja, Python 3.8+, and the
@@ -55,14 +61,28 @@ OpenGL 3.3-capable graphics driver.
 
 ### 3. Compile and launch
 
-From the repository root, run these commands in the same terminal:
+From the repository root, configure **Windows** with the official,
+checksum-verified SDL3 download:
+
+```sh
+cmake -S . -B build-port -G Ninja -DCMAKE_BUILD_TYPE=Release -DGLOVER_WINDOWS_PACKAGE=ON
+```
+
+On **Linux**, configure with system SDL3:
 
 ```sh
 cmake -S . -B build-port -G Ninja -DCMAKE_BUILD_TYPE=Debug
-cmake --build build-port --target glover_assets
+```
+
+Then on either platform:
+
+```sh
 cmake --build build-port
 ./build-port/glover --rom baserom.us.z64 --game --window
 ```
+
+To build the [portable Windows ZIP](port/README.md#portable-windows-build),
+run `cmake --build build-port --target windows_zip`.
 
 Keep `--game --window` in your launch command. Without `--game`, the
 executable checks the assets and exits. If you can't open a window, check
@@ -102,6 +122,8 @@ extracted game data out of issues and pull requests.
 
 ## Credits and license
 
+- **[SDL](https://www.libsdl.org/)** — windowing, input, and audio playback.
+  The Windows package includes the unmodified SDL3 DLL and its zlib license.
 - **[0perand9](https://github.com/0perand9)** — the original
   [Glover decompilation](https://github.com/0perand9/glover-decomp), matching
   build, tools, and technical documentation that made this port possible.

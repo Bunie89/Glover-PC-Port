@@ -279,6 +279,9 @@ extern u8 gPadPort;
 extern ActorList gActors;
 
 /* The two frames' sprite display lists, which gScreenSprs.dlNext runs through. */
+#ifdef GLOVER_PORT
+enum { PORT_SPR_DL_LIMIT = 0x4380 / 8, PORT_SPR_DL_CAPACITY = PORT_SPR_DL_LIMIT + 0xC0 / 8 };
+#endif
 extern Gfx gScreenSprDl1[];
 extern Gfx gScreenSprDl0[];
 extern Fog D_8028D7E0;

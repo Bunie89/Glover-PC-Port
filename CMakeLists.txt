@@ -22,7 +22,25 @@ set_property(CACHE GLOVER_PORT_RENDERER PROPERTY STRINGS opengl null)
 option(GLOVER_PORT_SDL3 "Build the SDL3 host keyboard/gamepad input backend when SDL3 is found" ON)
 option(GLOVER_PORT_OPENGL "Build the native OpenGL renderer when SDL3 and OpenGL headers are available" ON)
 
-if(GLOVER_PORT_SDL3)
+option(GLOVER_WINDOWS_PACKAGE "Use the official SDL SDK and enable the portable Windows ZIP" OFF)
+if(GLOVER_WINDOWS_PACKAGE)
+    if(NOT MINGW OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT GLOVER_PORT_SDL3)
+        message(FATAL_ERROR "Windows packaging requires x64 MinGW with SDL3 enabled")
+    endif()
+    # The MSYS2 SDL build can depend on libiconv. Use SDL's self-contained
+    # Windows DLL and its matching headers/import library for distribution.
+    set(sdl_version 3.4.22)
+    set(sdl_zip "${CMAKE_BINARY_DIR}/SDL3-devel-${sdl_version}-mingw.zip")
+    file(DOWNLOAD
+        "https://github.com/libsdl-org/SDL/releases/download/release-${sdl_version}/SDL3-devel-${sdl_version}-mingw.zip"
+        "${sdl_zip}" TLS_VERIFY ON
+        EXPECTED_HASH SHA256=18ae5d4d6fd5ee3d2f1b1333d317f849a3e0ac4dc1c607e2d8adc20a652ad24f)
+    file(ARCHIVE_EXTRACT INPUT "${sdl_zip}" DESTINATION "${CMAKE_BINARY_DIR}/sdk")
+    set(sdl_root "${CMAKE_BINARY_DIR}/sdk/SDL3-${sdl_version}/x86_64-w64-mingw32")
+    set(SDL3_DIR "${sdl_root}/lib/cmake/SDL3")
+    find_package(SDL3 ${sdl_version} EXACT CONFIG REQUIRED NO_DEFAULT_PATH)
+    add_compile_options("-ffile-prefix-map=${CMAKE_SOURCE_DIR}=.")
+elseif(GLOVER_PORT_SDL3)
     find_package(SDL3 3.2 CONFIG QUIET)
 endif()
 if(SDL3_FOUND)
@@ -158,6 +176,7 @@ target_include_directories(glover_game
            "${CMAKE_CURRENT_SOURCE_DIR}/lib/libsn/include"
 )
 target_compile_definitions(glover_game PUBLIC GLOVER_PORT=1)
+add_dependencies(glover_game glover_port_generated)
 target_compile_options(glover_game PRIVATE
     $<$<C_COMPILER_ID:GNU,Clang>:-fgnu89-inline>
     $<$<C_COMPILER_ID:GNU,Clang>:-fno-builtin>
@@ -335,6 +354,7 @@ target_link_libraries(glover_link_probe PRIVATE
     "-Wl,--no-whole-archive"
     glover_assets
 )
+add_dependencies(glover_port_game glover_port_generated)
 add_dependencies(glover_port glover_port_generated)
 target_link_libraries(glover_port PRIVATE
     "-Wl,--start-group"
@@ -344,6 +364,17 @@ target_link_libraries(glover_port PRIVATE
     "-Wl,--end-group"
 )
 set_target_properties(glover_port PROPERTIES OUTPUT_NAME "glover")
+if(GLOVER_WINDOWS_PACKAGE)
+    if(NOT GLOVER_PORT_HAVE_GL OR NOT TARGET SDL3::SDL3-shared)
+        message(FATAL_ERROR "Portable builds require OpenGL and shared SDL3")
+    endif()
+    target_link_options(glover_port PRIVATE -s -static-libgcc)
+    add_custom_target(windows_zip
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/port/package_windows.py"
+                "$<TARGET_FILE:glover_port>" "${sdl_root}"
+        DEPENDS glover_port
+        VERBATIM)
+endif()
 if(WIN32 AND SDL3_FOUND AND TARGET SDL3::SDL3-shared)
     add_custom_command(TARGET glover_port POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different

@@ -356,6 +356,28 @@ axes are -80..80 (right/up positive). `config.ini` uses `[input]` with
 `key_<action>`/`pad_<action>` entries for the actions listed in
 `port/include/port_input_config.h`.
 
+### Portable Windows build
+
+Use the [Windows build instructions](../README.md#build-and-play) with a
+fresh build directory. `GLOVER_WINDOWS_PACKAGE=ON` downloads the official
+MinGW SDL3 SDK into that directory, verifies its SHA-256, and uses its
+headers, import library, and x64 DLL together. The default option is off
+for offline and system-SDL builds.
+
+```sh
+cmake --build build-port
+ctest --test-dir build-port --output-on-failure
+cmake --build build-port --target windows_zip
+```
+
+`tools/port/package_windows.py` creates `Glover-PC-Port-Windows-x64.zip`
+in the build directory from six named files: the executable, SDL3.dll,
+launcher, instructions, and two license files. It tests the extracted
+executable with only Windows system directories on PATH. Never zip the
+build tree: it may contain screenshots, test saves and local paths.
+The `port` workflow uploads the ZIP as a development artifact. Run the
+ROM-backed tests locally before publishing a release; CI has no game data.
+
 ## Asset policy
 
 Assets are read directly from the user's verified ROM and decoded into native

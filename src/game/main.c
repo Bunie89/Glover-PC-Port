@@ -199,9 +199,11 @@ extern f32 D_8028D8AC;
 #endif
 
 extern Vec3f  gViewEye[];
+#ifndef GLOVER_PORT
 extern f32 gLookUpX;
 extern f32 gLookUpY;
 extern f32 gLookUpZ;
+#endif
 extern Vec3f  gViewAt[];
 extern void guLookAtHilite(u8 *a, u8 *b, u8 *c, f32 d, f32 e, f32 f, f32 g, f32 h, f32 i, f32 j, f32 k, f32 l, s32 m, s32 n, f32 o, s32 p, s32 q, f32 r, s32 s, s32 t);
 
@@ -359,7 +361,15 @@ void gfxSetupView(void) {
 
     guPerspective(gGfxFrame, &perspNorm, (f32)gViewFov, 1.3333334f,
                   (f32)gViewNear, (f32)gViewFar, 1.0f);
+#ifdef GLOVER_PORT
+    /* The ROM's three adjacent labels are one vector, even when an
+     * optimizing host compiler would reorder separate global floats. */
+    Vec3f up;
+    vec3RotateY(&up, &gViewUp, gCamEye.rot.y);
+    f32 gLookUpX = up.x, gLookUpY = up.y, gLookUpZ = up.z;
+#else
     vec3RotateY(&gLookUpX, &gViewUp, gCamEye.rot.y);
+#endif
     if (sShadingMode == 2) {
         guLookAtHilite(gGfxFrame + 0x4080, gGfxFrame + 0x2B200, gGfxFrame + 0x2B220,
                       gViewEye[gFrameIndex].x,

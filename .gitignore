@@ -23,7 +23,7 @@ compile_commands.json
 # and regenerating it is part of the normal workflow -- tracking it would make
 # every yaml change a huge diff.
 /asm/
-assets/
+/assets/
 # splat's own linker script, from before it moved to build/splat/ (the link
 # is linker_scripts/rom.ld). A tree split earlier still has one.
 linker_scripts/glover.ld

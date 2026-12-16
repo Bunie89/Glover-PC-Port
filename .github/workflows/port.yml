@@ -58,11 +58,18 @@ jobs:
             mingw-w64-x86_64-gcc
             mingw-w64-x86_64-cmake
             mingw-w64-x86_64-ninja
-            mingw-w64-x86_64-SDL3
             mingw-w64-x86_64-python
       - name: Configure
-        run: cmake -S . -B build-port -G Ninja -DCMAKE_BUILD_TYPE=Debug
+        run: cmake -S . -B build-port -G Ninja -DCMAKE_BUILD_TYPE=Release -DGLOVER_WINDOWS_PACKAGE=ON
       - name: Build
         run: cmake --build build-port
       - name: Test
         run: ctest --test-dir build-port --output-on-failure
+      - name: Package and smoke-test Windows x64
+        run: cmake --build build-port --target windows_zip
+      - uses: actions/upload-artifact@v7
+        if: github.event_name != 'pull_request'
+        with:
+          path: build-port/Glover-PC-Port-Windows-x64.zip
+          archive: false
+          if-no-files-found: error
