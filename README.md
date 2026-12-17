@@ -27,11 +27,15 @@ Development of the PC port is **AI-assisted**.
 
 ## Build and play
 
-**Windows x64 players:** Download `Glover-PC-Port-Windows-x64.zip` from
-the artifacts of a successful [port workflow run](https://github.com/Bunie89/Glover-PC-Port/actions/workflows/port.yml)
-while signed in to GitHub. Extract the entire ZIP, put your ROM beside
-`Play.cmd` as described below, and double-click `Play.cmd`. SDL3 is included.
-These are development builds. GitHub's **Code → Download ZIP** contains source only.
+**Windows x64 public alpha:** Download `Glover-PC-Port-Windows-x64.zip` from
+**Assets** on the [alpha release page](https://github.com/Bunie89/Glover-PC-Port/releases/tag/v0.1.0-alpha.1).
+No GitHub sign-in is required. Extract the entire ZIP, put your own Glover
+(USA, revision 0) dump beside `Play.cmd` as `baserom.us.z64`, and double-click
+`Play.cmd`. SDL3 is included; your graphics driver needs OpenGL 3.3 support.
+
+**Development builds:** Sign in to GitHub and download the Windows ZIP from
+a successful [port workflow run](https://github.com/Bunie89/Glover-PC-Port/actions/workflows/port.yml).
+The same setup steps apply. **Code → Download ZIP** is source code only.
 
 ### 1. Supply your own ROM
 
